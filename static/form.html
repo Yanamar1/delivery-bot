@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>עולם המשלוחים - הזמנת משלוח</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Secular+One&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<style>
+:root{--s:#2E7BC4;--sb:#EEF5FC;--sd:#1B5A94;--r:#C9D61A;--rb:#F7F9E3;--rd:#5E6A00;--n:#163A5F;--nd:#0F2B47;--l:#D7E31E;--lb:#EAF2FA;--mut:#4A6480;--bd:#C9D6E3;--red:#C0392B}
+*{box-sizing:border-box}
+body{margin:0;background:#E4EAF0;font-family:"Secular One",Arial,sans-serif;color:var(--nd);display:flex;justify-content:center;padding:16px 0}
+.phone{width:100%;max-width:420px;background:#F6F9FC;border-radius:24px;overflow:hidden;border:1px solid var(--bd)}
+.head{background:#fff;text-align:center;padding:8px 0}
+.head img{width:70px;display:block;margin:0 auto}
+.band{background:var(--n);text-align:center;padding:12px}
+.band span{background:var(--l);color:var(--nd);padding:5px 16px;border-radius:4px;font-size:16px}
+.body{padding:4px 18px 22px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input{width:100%;background:#fff;color:var(--nd);border:1px solid var(--bd);border-radius:8px;height:42px;padding:0 10px;font-size:16px;font-family:inherit}
+input:focus{outline:none;border-color:var(--n);box-shadow:0 0 0 2px rgba(22,58,95,.15)}
+input::placeholder{color:#8EA2B7}
+input.bad{border-color:var(--red)!important;background:#FFF5F5}
+.sec{display:flex;align-items:center;gap:8px;font-size:16px;margin:22px 0 2px;color:var(--n)}
+.sec i{background:var(--n);color:#fff;border-radius:6px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:17px}
+.party{border-radius:12px;padding:2px 12px 12px;margin-top:18px;border:1.5px solid}
+.party .sec{margin-top:12px}
+.party.s{background:var(--sb);border-color:var(--s)}
+.party.s .sec{color:var(--sd)}.party.s .sec i{background:var(--s);color:#fff}
+.party.s input{border-color:#BBD3EC}
+.party.r{background:var(--rb);border-color:var(--r)}
+.party.r .sec{color:var(--rd)}.party.r .sec i{background:var(--r);color:var(--nd)}
+.party.r input{border-color:#DCE39A}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-size:14px;padding:8px 14px;border:1px solid var(--bd);border-radius:999px;cursor:pointer;background:#fff;color:var(--n);user-select:none}
+.pill.on{background:var(--n);color:#fff;border-color:var(--n)}
+.pill.ps.on{background:var(--s);border-color:var(--s);color:#fff}
+.pill.pr.on{background:var(--r);border-color:var(--r);color:var(--nd)}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid var(--bd);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--n)}
+.opt b{display:block;font-weight:400;font-size:16px}
+.opt small{display:block;font-size:13px;color:var(--mut)}
+.opt>span{font-size:18px;white-space:nowrap}
+.opt.on{background:var(--n);border-color:var(--n);color:#fff}
+.opt.on small{color:#C9D6E3}.opt.on>span{color:var(--l)}
+.photo{border:1.5px dashed #2E7BC4;background:var(--lb);border-radius:8px;padding:14px;text-align:center;font-size:14px;color:var(--n);cursor:pointer;display:block}
+.photo i{font-size:24px}
+.photo.bad{border-color:var(--red);background:#FFF5F5}
+.photo img{max-width:100%;max-height:180px;border-radius:6px;display:block;margin:0 auto 6px}
+.price{display:flex;justify-content:space-between;align-items:center;margin-top:22px;padding:12px 14px;background:var(--n);border-radius:10px}
+.price span:first-child{color:#fff;font-size:15px}
+.price span:last-child{color:var(--l);font-size:26px}
+button{width:100%;margin-top:12px;background:var(--l);color:var(--nd);border:none;height:50px;border-radius:10px;font-size:17px;cursor:pointer;font-family:inherit}
+button:disabled{opacity:.6}
+.err{color:var(--red);font-size:14px;margin-top:10px;text-align:center}
+.done{padding:40px 22px;text-align:center}
+.done i{font-size:54px;color:#2E7D32}
+.done h2{font-weight:400;margin:10px 0 6px}
+.done p{color:var(--mut);margin:4px 0}
+.site{text-align:center;font-size:12px;color:var(--mut);margin:12px 0 0;direction:ltr}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="head"><img src="/static/logo.png" alt="עולם המשלוחים"></div>
+  <div class="band"><span>הזמנת משלוח</span></div>
+  <div class="body" id="main">
+   <form id="f" novalidate>
+    <div class="party s">
+      <div class="sec"><i class="ti ti-package-export"></i>מוען (שולח)</div>
+      <label>שם מלא</label><input name="s_name" autocomplete="name">
+      <label>טלפון</label><input name="s_phone" inputmode="tel" placeholder="050-0000000">
+      <label>רחוב</label><input name="s_street">
+      <div class="row"><div><label>עיר</label><input name="s_city"></div><div><label>בית</label><input name="s_house"></div><div><label>דירה</label><input name="s_apt"></div></div>
+    </div>
+    <div class="party r">
+      <div class="sec"><i class="ti ti-package-import"></i>נמען (מקבל)</div>
+      <label>שם מלא</label><input name="r_name">
+      <label>טלפון</label><input name="r_phone" inputmode="tel" placeholder="050-0000000">
+      <label>רחוב</label><input name="r_street">
+      <div class="row"><div><label>עיר</label><input name="r_city"></div><div><label>בית</label><input name="r_house"></div><div><label>דירה</label><input name="r_apt"></div></div>
+    </div>
+
+    <div class="sec"><i class="ti ti-box"></i>המשלוח</div>
+    <label>גודל ומשקל החבילה</label>
+    <div class="opts" data-name="size">
+      <div class="opt on" data-v="regular"><div><b>חבילה רגילה</b><small>עד 40×60×40 ס"מ ועד 20 ק"ג</small></div><span id="pr-regular">120 ₪</span></div>
+      <div class="opt" data-v="oversize"><div><b>חבילה חריגה</b><small>גדולה או כבדה יותר מזה</small></div><span id="pr-oversize">240 ₪</span></div>
+    </div>
+    <label>תמונה של המשלוח</label>
+    <label class="photo" id="photoBox"><span id="photoInner"><i class="ti ti-camera"></i><br>צלמו או העלו תמונה</span>
+      <input type="file" name="photo" accept="image/*" style="display:none" id="photo"></label>
+
+    <div class="sec"><i class="ti ti-credit-card"></i>תשלום</div>
+    <label>מי משלם?</label>
+    <div class="pills" data-name="payer"><span class="pill ps on" data-v="sender">המוען</span><span class="pill pr" data-v="recipient">הנמען</span></div>
+    <label>אמצעי תשלום</label>
+    <div class="pills" data-name="pay"><span class="pill on" data-v="credit">אשראי</span><span class="pill" data-v="bit">ביט</span><span class="pill" data-v="bank">העברה בנקאית</span><span class="pill" data-v="cash">מזומן</span></div>
+    <label>מייל של המשלם (לחשבונית)</label><input name="email" dir="ltr" inputmode="email" placeholder="name@example.com">
+
+    <div class="price"><span>מחיר המשלוח</span><span id="total">120 ₪</span></div>
+    <button type="submit" id="go">שליחת ההזמנה</button>
+    <div class="err" id="err"></div>
+   </form>
+  </div>
+  <p class="site">www.deliveryworld.co.il</p>
+</div>
+<script>
+const token=location.pathname.split('/').pop();
+const choice={size:'regular',payer:'sender',pay:'credit'};let prices={regular:120,oversize:240};
+const $=s=>document.querySelector(s);
+document.querySelectorAll('[data-name]').forEach(g=>g.addEventListener('click',e=>{const p=e.target.closest('[data-v]');if(!p)return;
+  g.querySelectorAll('[data-v]').forEach(x=>x.classList.remove('on'));p.classList.add('on');choice[g.dataset.name]=p.dataset.v;
+  if(g.dataset.name==='size')$('#total').textContent=prices[p.dataset.v]+' ₪'}));
+$('#photo').addEventListener('change',e=>{const f=e.target.files[0];$('#photoBox').classList.remove('bad');
+  if(!f)return;const url=URL.createObjectURL(f);$('#photoInner').innerHTML=`<img src="${url}" alt="">החלפת תמונה`});
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>i.classList.remove('bad')));
+function showDone(id,price){$('#main').innerHTML=`<div class="done"><i class="ti ti-circle-check"></i><h2>ההזמנה התקבלה!</h2><p>מספר פנייה: #${id}</p>${price?`<p>מחיר: ${price} ₪</p>`:''}<p>שלחנו לך אישור בוואטסאפ. אפשר לסגור את הדף.</p></div>`}
+fetch('/api/form/'+token).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
+  if(d.used){showDone(d.order_id);return}
+  prices=d.prices;$('#pr-regular').textContent=prices.regular+' ₪';$('#pr-oversize').textContent=prices.oversize+' ₪';$('#total').textContent=prices[choice.size]+' ₪';
+  Object.entries(d.prefill||{}).forEach(([k,v])=>{const i=document.querySelector(`[name="${k}"]`);if(i&&v)i.value=v});
+}).catch(()=>{$('#main').innerHTML='<div class="done"><h2>הקישור לא תקין</h2><p>בקשו קישור חדש בוואטסאפ.</p></div>'});
+const REQ=['s_name','s_phone','s_street','s_house','s_city','r_name','r_phone','r_street','r_house','r_city','email'];
+const phoneOk=v=>/^0\d{1,2}-?\d{7}$/.test(v.replace(/\s/g,''));
+$('#f').addEventListener('submit',async e=>{e.preventDefault();$('#err').textContent='';let bad=[];
+  REQ.forEach(n=>{const i=document.querySelector(`[name="${n}"]`);const v=i.value.trim();
+    const ok=v&&(!n.endsWith('_phone')||phoneOk(v))&&(n!=='email'||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v));if(!ok){i.classList.add('bad');bad.push(n)}});
+  if(!$('#photo').files[0]){$('#photoBox').classList.add('bad');bad.push('photo')}
+  if(bad.length){$('#err').textContent='יש למלא את כל השדות המסומנים באדום';document.querySelector('.bad')?.scrollIntoView({behavior:'smooth',block:'center'});return}
+  const fd=new FormData($('#f'));Object.entries(choice).forEach(([k,v])=>fd.append(k,v));
+  $('#go').disabled=true;$('#go').textContent='שולח...';
+  try{const r=await fetch('/api/form/'+token,{method:'POST',body:fd});const d=await r.json();
+    if(r.ok){showDone(d.order_id,d.price);return}
+    if(r.status===409){showDone(d.order_id);return}
+    (d.fields||[]).forEach(n=>{const i=document.querySelector(`[name="${n}"]`);if(i)i.classList.add('bad');if(n==='photo')$('#photoBox').classList.add('bad')});
+    $('#err').textContent=d.error||'משהו השתבש, נסו שוב';
+  }catch(_){$('#err').textContent='אין חיבור, נסו שוב'}
+  $('#go').disabled=false;$('#go').textContent='שליחת ההזמנה'});
+</script>
+</body>
+</html>

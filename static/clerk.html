@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>עולם המשלוחים - מסך פקידה</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Secular+One&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<style>
+
+:root{--s:#2E7BC4;--sb:#EEF5FC;--sd:#1B5A94;--r:#C9D61A;--rb:#F7F9E3;--rd:#5E6A00;--n:#163A5F;--nd:#0F2B47;--l:#D7E31E;--lb:#EAF2FA;--mut:#4A6480;--bd:#C9D6E3;--bg:#EEF2F6;--red:#C0392B;--redb:#FBEAEA;--grn:#2E7D32;--grnb:#E8F5E9;--amb:#9A6B00;--ambb:#FFF6DB}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:"Secular One",Arial,sans-serif;color:var(--nd);font-size:15px}
+button{font-family:inherit;font-size:14px;cursor:pointer;border-radius:8px;border:1px solid var(--bd);background:#fff;color:var(--n);padding:7px 14px}
+button.pri{background:var(--l);border-color:var(--l);color:var(--nd)}
+button.dark{background:var(--n);border-color:var(--n);color:#fff}
+input,textarea{font-family:inherit;font-size:15px;border:1px solid var(--bd);border-radius:8px;padding:8px 10px;color:var(--nd);background:#fff;width:100%}
+input:focus,textarea:focus{outline:none;border-color:var(--n)}
+
+.top{background:#fff;border-bottom:4px solid var(--n);display:flex;align-items:center;justify-content:space-between;padding:8px 24px;gap:16px}
+.top .brand{display:flex;align-items:center;gap:14px}
+.top img{height:54px}
+.top .title{font-size:20px;color:var(--n)}
+.top .tools{display:flex;align-items:center;gap:16px;color:var(--mut)}
+.bell{position:relative;font-size:24px;color:var(--n);cursor:pointer}
+.bell b{position:absolute;top:-6px;left:-8px;background:var(--red);color:#fff;font-size:11px;border-radius:999px;padding:1px 6px;font-weight:400}
+
+.alert{background:var(--redb);color:var(--red);border-bottom:1px solid #F2C6C6;padding:8px 24px;display:flex;align-items:center;gap:10px;font-size:14px}
+.alert a{color:var(--red);text-decoration:underline;cursor:pointer}
+
+.wrap{display:grid;grid-template-columns:230px 360px 1fr;height:calc(100vh - 110px);min-height:640px}
+.nav{background:var(--n);padding:16px 10px;display:flex;flex-direction:column;gap:4px}
+.nav div{display:flex;justify-content:space-between;align-items:center;color:#DCE6F0;padding:10px 12px;border-radius:8px;cursor:pointer}
+.nav div i{margin-left:8px;font-size:18px}
+.nav div span.c{background:rgba(255,255,255,.15);border-radius:999px;padding:0 9px;font-size:13px}
+.nav div.on{background:var(--l);color:var(--nd)}
+.nav div.on span.c{background:var(--nd);color:var(--l)}
+.nav hr{border:none;border-top:1px solid rgba(255,255,255,.15);margin:10px 0}
+
+.list{border-left:1px solid var(--bd);overflow-y:auto;background:#F7F9FB}
+.list h3{margin:0;padding:14px 16px;font-weight:400;font-size:17px;color:var(--n);border-bottom:1px solid var(--bd);background:#fff;position:sticky;top:0}
+.item{padding:12px 16px;border-bottom:1px solid var(--bd);cursor:pointer;background:#fff}
+.item:hover{background:var(--lb)}
+.item.sel{background:var(--lb);border-right:4px solid var(--n)}
+.item .r1{display:flex;justify-content:space-between;align-items:center}
+.card.cs{background:var(--sb);border:1.5px solid var(--s)}.card.cs h4{color:var(--sd)}.card.cs h4 i{background:var(--s);color:#fff}.card.cs .f{border-bottom-color:#CFE0F2}
+.card.cr{background:var(--rb);border:1.5px solid var(--r)}.card.cr h4{color:var(--rd)}.card.cr h4 i{background:var(--r);color:var(--nd)}.card.cr .f{border-bottom-color:#E6EBB5}
+.cs-t{color:var(--sd)}.cr-t{color:var(--rd)}
+.who{border-radius:999px;padding:2px 10px;font-size:13px}.who.ws{background:var(--s);color:#fff}.who.wr{background:var(--r);color:var(--nd)}
+.item .r2{font-size:13px;color:var(--mut);margin-top:3px}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+
+.tag{font-size:12px;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.t-red{background:var(--redb);color:var(--red)}
+.t-grn{background:var(--grnb);color:var(--grn)}
+.t-amb{background:var(--ambb);color:var(--amb)}
+.t-blu{background:var(--lb);color:var(--n)}
+
+.detail{overflow-y:auto;padding:20px 26px}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.dh h2{margin:0;font-weight:400;font-size:22px}
+.dh .sub{color:var(--mut);font-size:13px;margin-top:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px 16px}
+.card h4{margin:0 0 8px;font-weight:400;font-size:16px;color:var(--n);display:flex;align-items:center;gap:8px}
+.card h4 i{background:var(--n);color:#fff;border-radius:6px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+.f{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed #E1E8EF}
+.f:last-child{border-bottom:none}
+.f .k{color:var(--mut);font-size:13px;min-width:70px}
+.f .v{flex:1}
+.cp{border:none;background:none;color:var(--mut);padding:2px 6px;font-size:17px}
+.cp:hover{color:var(--n)}
+.cp.ok{color:var(--grn)}
+.photo{height:120px;border-radius:8px;background:var(--lb);display:flex;align-items:center;justify-content:center;color:var(--mut);flex-direction:column;gap:4px}
+.photo i{font-size:30px}
+.step{display:flex;gap:10px;align-items:center;margin-top:8px}
+.step input{max-width:220px}
+.err{color:var(--red);font-size:13px;margin-top:6px}
+.ok-line{color:var(--grn);display:flex;align-items:center;gap:6px}
+.chk{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.chk input{width:18px;height:18px}
+
+.chat{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;padding:6px 2px}
+.m{max-width:75%;padding:7px 11px;border-radius:10px;font-size:14px;line-height:1.5}
+.m small{display:block;font-size:11px;color:var(--mut);margin-top:2px}
+.m.in{background:var(--lb);align-self:flex-start}
+.m.bot{background:#F1F3F5;align-self:flex-end}
+.m.me{background:var(--n);color:#fff;align-self:flex-end}
+.m.me small{color:#C9D6E3}
+.handoff{display:flex;align-items:center;justify-content:space-between;background:var(--ambb);color:var(--amb);border-radius:8px;padding:8px 12px;margin-bottom:8px;font-size:14px}
+.handoff.bot{background:#F1F3F5;color:var(--mut)}
+.reply{display:flex;gap:8px;margin-top:8px}
+.prof{font-size:13px;color:var(--mut)}
+.prof b{color:var(--n);font-weight:400}
+.wrap.home{grid-template-columns:230px 1fr}.wrap.home .list{display:none}
+.hm{max-width:1150px}
+.hm h2{margin:0;font-weight:400;font-size:24px}.hm .sub{color:var(--mut);font-size:14px;margin:2px 0 18px}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:18px}
+.tile{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px;cursor:pointer;transition:border-color .15s}
+.tile:hover{border-color:var(--n)}
+.tile .lab{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px;min-height:34px}
+.tile .lab i{font-size:18px;color:var(--n)}
+.tile .val{font-size:34px;line-height:1.1;margin-top:4px}
+.tile .s2{font-size:12px;color:var(--mut);margin-top:4px;min-height:16px}
+.tile.hot{background:var(--redb);border-color:#F2C6C6}.tile.hot .val,.tile.hot .lab i{color:var(--red)}
+.tile.warm{background:var(--ambb);border-color:#F1DFA6}.tile.warm .val,.tile.warm .lab i{color:var(--amb)}
+.tile.good .val{color:var(--grn)}
+.hgrid{display:grid;grid-template-columns:3fr 2fr;gap:18px}
+.todo{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed #E1E8EF}
+.todo:last-child{border-bottom:none}
+.todo .dot{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.todo .tx{flex:1}.todo .tx small{display:block;color:var(--mut);font-size:12px}
+.d-red{background:var(--redb);color:var(--red)}.d-amb{background:var(--ambb);color:var(--amb)}.d-blu{background:var(--lb);color:var(--n)}.d-grn{background:var(--grnb);color:var(--grn)}
+.mine{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mine div{background:var(--lb);border-radius:10px;padding:10px 12px}
+.mine b{display:block;font-size:24px;font-weight:400;color:var(--n)}
+.mine small{font-size:12px;color:var(--mut)}
+.feed{font-size:14px}.feed div{display:flex;gap:10px;padding:7px 0;border-bottom:1px dashed #E1E8EF}.feed div:last-child{border-bottom:none}
+.feed time{color:var(--mut);font-size:12px;min-width:44px;padding-top:2px}
+select{font-family:inherit;font-size:15px;border:1px solid var(--bd);border-radius:8px;padding:7px 10px;color:var(--nd);background:#fff;min-width:200px}
+.msgbtns{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:var(--mut)}
+.msgbtns button i{vertical-align:-2px}
+.wa-prev{background:#E5DDD5;border-radius:10px;padding:12px;margin-top:10px}
+.wa-prev .to{font-size:13px;color:var(--nd);margin-bottom:6px}
+.wa-prev textarea{min-height:200px;line-height:1.6;resize:vertical}
+.att{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:8px;padding:5px 10px;font-size:13px;margin-top:8px}
+.sentlog{margin-top:10px;font-size:13px;color:var(--grn)}
+.sentlog div{padding:2px 0}
+table.dt{width:100%;border-collapse:collapse;font-size:15px}
+table.dt th{text-align:right;font-weight:400;color:var(--mut);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--bd)}
+table.dt td{padding:10px 8px;border-bottom:1px dashed #E1E8EF}
+table.dt a{cursor:pointer;color:var(--n);text-decoration:underline}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rolebox{border-radius:10px;padding:10px 12px;border:1.5px solid}
+.rolebox.s{background:var(--sb);border-color:var(--s)}.rolebox.r{background:var(--rb);border-color:var(--r)}
+.rolebox .rt{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:15px}
+.rolebox.s .rt{color:var(--sd)}.rolebox.r .rt{color:var(--rd)}
+.rolebox .msgbtns{margin-top:10px}
+.tg-s{background:var(--sb);color:var(--sd)}.tg-r{background:var(--rb);color:var(--rd)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--nd);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.sysline{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ws,.wr{padding:2px 8px;border-radius:999px}.alert a{cursor:pointer;text-decoration:underline;margin-right:6px}#paused{background:#FDECEA;color:#8B1A10}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><img src="/static/logo.png" alt="עולם המשלוחים"><span class="title">מסך פקידה</span></div>
+  <div class="tools"><span class="sysline" id="sysline"></span><span class="bell"><i class="ti ti-bell"></i><b id="bellN">0</b></span></div>
+</div>
+<div class="alert" id="paused" style="display:none"></div>
+<div class="alert" id="alert" style="display:none"></div>
+<div class="wrap">
+  <div class="nav" id="nav"></div>
+  <div class="list" id="list"></div>
+  <div class="detail" id="detail"><div class="empty">טוען...</div></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const PAY={credit:'אשראי',bit:'ביט',bank:'העברה בנקאית',cash:'מזומן'};
+const min=60000;
+let S=null,view='home',sel=null,selPhone=null,compose=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nowMs=()=>S?S.now+(Date.now()-S._fetched):Date.now();
+const ago=t=>{const m=Math.max(0,Math.round((nowMs()-t)/min));return m<60?`לפני ${m} דק׳`:m<1440?`לפני ${Math.round(m/60)} שע׳`:`לפני ${Math.round(m/1440)} ימים`};
+const hhmm=t=>new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+const toast=s=>{const e=$('toast');e.textContent=s;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3500)};
+const drv=id=>S.drivers.find(x=>x.id===id);
+const ord=id=>S.orders.find(o=>o.id===id);
+const conv=p=>S.convos.find(c=>c.phone===p);
+const ROLE={pick:{lab:'נהג איסוף',ic:'ti-package-export',c:'s',act:'איסוף'},drop:{lab:'נהג מסירה',ic:'ti-package-import',c:'r',act:'מסירה'}};
+const MSG={pickup:{lab:'מחכה לאיסוף',ic:'ti-package-export'},drop:{lab:'מחכה למסירה',ic:'ti-package-import'},cash:{lab:'לגבות מזומן',ic:'ti-cash'},other:{lab:'הודעה אחרת',ic:'ti-message'}};
+
+async function api(path,method='POST',body){
+  const r=await fetch(location.origin+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  let d={};try{d=await r.json()}catch(_){}
+  if(!r.ok){toast(d.detail||'הפעולה נכשלה');throw new Error(d.detail||r.status)}
+  if(d.send)reportSend(d.send);
+  return d}
+function reportSend(s){
+  if(s.result==='blocked')toast('ההודעה לא נשלחה: '+(s.reason_text||s.reason));
+  else if(s.result==='dry')toast('מצב בדיקה יבש: ההודעה נרשמה ולא נשלחה לוואטסאפ');
+  else if(s.result==='error')toast('השליחה לוואטסאפ נכשלה');
+  else if(s.result==='sent')toast('ההודעה נשלחה בוואטסאפ')}
+async function load(force){
+  try{const r=await fetch(location.origin+'/api/state');if(!r.ok)throw 0;S=await r.json();S._fetched=Date.now()}catch(_){$('sysline').textContent='אין חיבור לשרת';return}
+  const a=document.activeElement;
+  if(!force&&a&&['INPUT','TEXTAREA','SELECT'].includes(a.tagName)&&$('detail').contains(a)){renderChrome();return}
+  render()}
+async function act(fn){try{await fn()}catch(_){return}await load(true)}
+
+const VIEWS=[
+ {k:'home',ic:'ti-home',name:'בית'},{sep:1},
+ {k:'new',ic:'ti-inbox',name:'לפתיחה בבלדר',f:o=>o.status==='new'},
+ {k:'open',ic:'ti-truck-delivery',name:'בדרך',f:o=>o.status==='open'},
+ {k:'cash',ic:'ti-cash',name:'מזומן לאישור',f:o=>o.pay==='cash'&&!o.cashOk&&(o.status==='open'||o.status==='delivered')},
+ {k:'q',ic:'ti-message-question',name:'פניות לקוחות'},
+ {sep:1},
+ {k:'closed',ic:'ti-circle-check',name:'הושלמו',f:o=>o.status==='closed'||o.status==='delivered'},
+ {sep:1},{k:'drivers',ic:'ti-steering-wheel',name:'נהגים'},
+];
+const viewCount=v=>v.k==='q'?S.convos.filter(c=>c.needs_reply||c.mode==='human'||c.unhappy).length:v.k==='drivers'?S.drivers.filter(x=>x.active).length:S.orders.filter(v.f).length;
+
+function payTag(o){
+  if(o.pay==='cash')return o.cashOk?'<span class="tag t-grn">מזומן אושר</span>':`<span class="tag t-amb">מזומן · גבייה מה${o.payer}</span>`;
+  return o.paid?`<span class="tag t-grn">שולם ב${PAY[o.pay]}</span>`:`<span class="tag t-red">ממתין לתשלום ב${PAY[o.pay]}</span>`}
+function stTag(o){return{new:'<span class="tag t-blu">חדשה</span>',open:'<span class="tag t-blu">בדרך</span>',delivered:'<span class="tag t-amb">נמסר · ממתין לסגירה</span>',closed:'<span class="tag t-grn">סגורה</span>'}[o.status]}
+
+function renderChrome(){
+  const sy=S.sys;
+  const gs={authorized:'וואטסאפ מחובר',notAuthorized:'וואטסאפ לא מחובר',yellowCard:'אזהרה מוואטסאפ!',blocked:'המספר חסום!',not_configured:'גרין לא מוגדר',unreachable:'אין קשר לגרין',unknown:'בודק חיבור...',starting:'מתחבר...',sleepMode:'הטלפון במצב שינה'}[sy.green_state]||sy.green_state;
+  $('sysline').innerHTML=`<span class="tag t-amb">מצב בדיקה · הבוט מדבר רק עם ${esc(sy.allowed.join(', ')||'אף אחד')}</span>${sy.dry_run?' <span class="tag t-red">יבש: שום הודעה לא נשלחת</span>':''} <span class="tag ${sy.green_state==='authorized'?'t-grn':'t-red'}">${esc(gs)}</span>`;
+  $('paused').style.display=sy.paused?'flex':'none';
+  $('paused').innerHTML=sy.paused?`<i class="ti ti-alert-octagon"></i> השליחה לוואטסאפ עצורה: ${esc(sy.paused_reason)} <a onclick="resume()">חידוש שליחה</a>`:'';
+  const waiting=S.convos.filter(c=>c.needs_reply&&nowMs()-c.since>5*min);
+  $('alert').style.display=waiting.length?'flex':'none';
+  $('alert').innerHTML=waiting.map(c=>`<i class="ti ti-alert-triangle"></i> ${esc(c.name)} מחכה לתשובה ${ago(c.since).replace('לפני ','')} <a onclick="goQ('${c.phone}')">לטיפול</a>`).join(' · ');
+  $('bellN').textContent=S.convos.filter(c=>c.needs_reply).length+S.orders.filter(o=>o.status==='new').length;
+  $('nav').innerHTML=VIEWS.map(v=>v.sep?'<hr>':`<div class="${v.k===view?'on':''}" onclick="go('${v.k}')"><span><i class="ti ${v.ic}"></i>${v.name}</span>${v.k==='home'?'':`<span class="c">${viewCount(v)}</span>`}</div>`).join('')}
+
+function render(){
+  if(!S)return;renderChrome();
+  const full=view==='home'||view==='drivers';
+  document.querySelector('.wrap').classList.toggle('home',full);
+  if(view==='home')return renderHome();
+  if(view==='drivers')return renderDrivers();
+  if(view==='q')return renderQ();
+  const V=VIEWS.find(v=>v.k===view),items=S.orders.filter(V.f);
+  if(!items.find(o=>o.id===sel))sel=items[0]?.id??null;
+  $('list').innerHTML=`<h3>${V.name}</h3>`+(items.length?items.map(o=>`<div class="item ${o.id===sel?'sel':''}" onclick="pick(${o.id})">
+    <div class="r1"><span>#${o.id} · ${esc(o.s.name)}</span>${stTag(o)}</div>
+    <div class="r2"><span class="cs-t">${esc(o.s.city)}</span> ← <span class="cr-t">${esc(o.r.city)}</span> · ${ago(o.t)}</div>
+    <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${payTag(o)}${o.pick?`<span class="tag tg-s">איסוף: ${esc(drv(o.pick)?.name||'')}</span>`:(o.status!=='closed'?'<span class="tag t-red">בלי נהג איסוף</span>':'')}${o.drop?`<span class="tag tg-r">מסירה: ${esc(drv(o.drop)?.name||'')}</span>`:''}</div></div>`).join(''):'<div class="empty">אין כאן כלום כרגע 👌</div>');
+  renderDetail(ord(sel))}
+
+function field(k,v){return`<div class="f"><span class="k">${k}</span><span class="v">${esc(v)}</span><button class="cp" title="העתקה" data-copy="${esc(v)}" onclick="cp(this)"><i class="ti ti-copy"></i></button></div>`}
+function cp(btn){navigator.clipboard?.writeText(btn.dataset.copy);btn.classList.add('ok');btn.innerHTML='<i class="ti ti-check"></i>';setTimeout(()=>{btn.classList.remove('ok');btn.innerHTML='<i class="ti ti-copy"></i>'},1200)}
+function cpAll(id){const o=ord(id);navigator.clipboard?.writeText([o.s.name,o.s.phone,o.s.addr,o.r.name,o.r.phone,o.r.addr,PAY[o.pay]+' - '+o.payer,o.email].join('\n'));toast('כל הפרטים הועתקו')}
+
+function chatCard(phone,title){
+  const c=conv(phone),human=c&&c.mode==='human',msgs=S.chats[phone]||[];
+  return `<div class="card" style="grid-column:1/-1"><h4><i class="ti ti-brand-whatsapp"></i>${esc(title)}</h4>
+    ${human?`<div class="handoff"><span><i class="ti ti-hand-stop"></i> את מנהלת את השיחה · הבוט לא עונה ללקוח הזה</span><button onclick="release('${phone}')">החזרה לבוט</button></div>`
+      :`<div class="handoff bot"><span><i class="ti ti-robot"></i> הבוט מנהל את השיחה</span><button class="${c&&c.needs_reply?'pri':''}" onclick="take('${phone}')">אני לוקחת את השיחה</button></div>`}
+    <div class="chat" id="chat">${msgs.length?msgs.map(([w,t,ts])=>`<div class="m ${w==='in'?'in':w==='clerk'?'me':'bot'}">${esc(t).replace(/\n/g,'<br>')}<small>${w==='in'?esc(S.names[phone]||''):w==='bot'?'בוט':'נציגה'} · ${hhmm(ts)}</small></div>`).join(''):'<div class="empty">אין עדיין הודעות</div>'}</div>
+    ${human?`<div class="reply"><input id="msg" placeholder="כתבי תשובה ללקוח" onkeydown="if(event.key==='Enter')sendClerk('${phone}')"><button class="dark" onclick="sendClerk('${phone}')">שליחה</button></div>`:''}</div>`}
+
+function renderDetail(o){
+  if(!o){$('detail').innerHTML='<div class="empty">בחרי פנייה מהרשימה</div>';return}
+  let action='';
+  if(o.status==='new'){
+    action=`<div class="card" style="grid-column:1/-1;border:2px solid var(--n)"><h4><i class="ti ti-external-link"></i>פתיחה בבלדר</h4>
+      ${!o.paid&&o.pay!=='cash'?`<div class="err" style="margin:0 0 6px">שימי לב: הלקוח עוד לא שילם. <a style="cursor:pointer;text-decoration:underline" onclick="setPaid(${o.id},true)">סמני כשולם</a></div>`:''}
+      <div>אחרי שפתחת את המשלוח בבלדר, הדביקי כאן את מספר המעקב. הלקוח יקבל אותו מיד בוואטסאפ.</div>
+      <div class="step"><input id="trk" placeholder="מספר מעקב מבלדר" inputmode="numeric"><button class="pri" onclick="openB(${o.id})">נפתח בבלדר · שלח ללקוח</button></div><div class="err" id="trkErr"></div></div>`;
+  } else {
+    action=`<div class="card" style="grid-column:1/-1"><h4><i class="ti ti-list-check"></i>סטטוס</h4>
+      <div class="ok-line"><i class="ti ti-check"></i>נפתח בבלדר · מספר מעקב ${esc(o.tracking)} נשלח ללקוח</div>
+      ${o.status!=='open'?'<div class="ok-line"><i class="ti ti-check"></i>נמסר · נשלחה ללקוח הודעה ושאלת שביעות רצון</div>':''}
+      ${o.feedback?`<div class="ok-line" style="color:${o.feedback==='happy'?'var(--grn)':'var(--red)'}"><i class="ti ${o.feedback==='happy'?'ti-mood-happy':'ti-mood-sad'}"></i>${o.feedback==='happy'?'הלקוח מרוצה':'הלקוח לא מרוצה'}</div>`:''}
+      ${o.pay!=='cash'&&!o.paid?`<div class="err">הלקוח עוד לא שילם. <a style="cursor:pointer;text-decoration:underline" onclick="setPaid(${o.id},true)">סמני כשולם</a></div>`:''}
+      ${o.pay==='cash'?`<label class="chk" style="margin-top:10px"><input type="checkbox" ${o.cashOk?'checked':''} onchange="setCash(${o.id},this.checked)">המזומן (${o.price} ₪) התקבל ותקין</label>`:''}
+      <div class="step">${o.status==='open'?`<button class="pri" onclick="deliver(${o.id})">סמני כנמסר</button>`:''}
+        ${o.status!=='closed'?`<button class="dark" onclick="closeR(${o.id})">סגירת פנייה</button>`:'<span class="tag t-grn">הפנייה סגורה</span>'}</div><div class="err" id="closeErr"></div></div>`}
+  $('detail').innerHTML=`
+  <div class="dh"><div><h2>פנייה #${o.id}</h2><div class="sub">${ago(o.t)} · חבילה ${o.size} · ${o.price} ₪ · וואטסאפ ${esc(o.phone_fmt)}</div></div>
+    <div style="display:flex;gap:8px;align-items:center">${stTag(o)}${payTag(o)}</div></div>
+  <div class="grid">
+    ${o.status==='new'?driverCard(o)+action:action+driverCard(o)}
+    <div class="card cs"><h4><i class="ti ti-package-export"></i>מוען (שולח)</h4>${field('שם',o.s.name)}${field('טלפון',o.s.phone)}${field('כתובת',o.s.addr)}</div>
+    <div class="card cr"><h4><i class="ti ti-package-import"></i>נמען (מקבל)</h4>${field('שם',o.r.name)}${field('טלפון',o.r.phone)}${field('כתובת',o.r.addr)}</div>
+    <div class="card"><h4><i class="ti ti-credit-card"></i>תשלום</h4>${field('אמצעי',PAY[o.pay])}<div class="f"><span class="k">משלם</span><span class="v"><span class="who ${o.payer==='מוען'?'ws':'wr'}">${o.payer==='מוען'?'מוען (שולח)':'נמען (מקבל)'}</span></span></div>${field('מייל',o.email)}${field('מחיר',o.price+' ₪')}
+      <button style="margin-top:8px;width:100%" onclick="cpAll(${o.id})"><i class="ti ti-clipboard-copy"></i> העתקת כל הפרטים</button></div>
+    <div class="card"><h4><i class="ti ti-photo"></i>תמונת החבילה</h4>${o.photo?`<a href="${o.photo}" target="_blank"><img src="${o.photo}" style="width:100%;max-height:200px;object-fit:contain;border-radius:8px;background:var(--lb)" alt="תמונת החבילה"></a>`:'<div class="photo">אין תמונה</div>'}
+      <div class="prof" style="margin-top:10px"><i class="ti ti-user"></i> לקוח מ־<b>${esc(o.prof.since)}</b> · <b>${o.prof.orders}</b> משלוחים</div></div>
+    ${chatCard(o.phone,'שיחת וואטסאפ עם '+(S.names[o.phone]||o.s.name))}
+  </div>`;
+  const c=$('chat');if(c)c.scrollTop=c.scrollHeight}
+
+function drvSelect(o,role){const cur=o[role];return `<select onchange="setDrv(${o.id},'${role}',this.value)"><option value="">בחרי ${ROLE[role].lab}</option>${S.drivers.filter(x=>x.active||x.id===cur).map(x=>`<option value="${x.id}" ${cur===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`}
+function msgText(o,type,role){const n=drv(o[role]).name.split(' ')[0];
+  const cashP=w=>o.pay==='cash'&&o.payer===w&&!o.cashOk?`\n💵 לגבות ${o.price} ₪ במזומן`:'';
+  if(type==='pickup')return `היי ${n} 👋\nמשלוח #${o.id} מחכה לאיסוף שלך\n📍 כתובת איסוף: ${o.s.addr}\n👤 שולח: ${o.s.name}\n📞 ${o.s.phone}\n📦 חבילה ${o.size}${cashP('מוען')}`;
+  if(type==='drop')return `היי ${n} 👋\nמשלוח #${o.id} מחכה למסירה שלך\n📍 כתובת מסירה: ${o.r.addr}\n👤 מקבל: ${o.r.name}\n📞 ${o.r.phone}${cashP('נמען')}`;
+  if(type==='cash'){const p=o.payer==='מוען'?o.s:o.r;return `היי ${n} 👋\nבמשלוח #${o.id} צריך לגבות ${o.price} ₪ במזומן\n👤 ${p.name} (${o.payer==='מוען'?'שולח':'מקבל'})\n📍 ${p.addr}\n📞 ${p.phone}`}
+  return `היי ${n}, לגבי משלוח #${o.id}: `}
+function roleBox(o,role){
+  const dr=o[role]&&drv(o[role]),R=ROLE[role],open=o.status!=='closed';
+  const types=role==='pick'?['pickup']:['drop'];
+  if(o.pay==='cash'&&!o.cashOk&&((o.payer==='מוען')===(role==='pick')))types.push('cash');
+  types.push('other');
+  return `<div class="rolebox ${R.c}"><div class="rt"><i class="ti ${R.ic}"></i>${R.lab}</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${drvSelect(o,role)}${dr?`<span class="prof"><i class="ti ti-phone"></i> ${esc(dr.phone)}</span>`:''}</div>
+    ${dr&&open?`<div class="msgbtns">${types.map(k=>`<button class="${compose&&compose.id===o.id&&compose.type===k&&compose.role===role?'dark':''}" onclick="openCompose(${o.id},'${k}','${role}')"><i class="ti ${MSG[k].ic}"></i> ${MSG[k].lab}</button>`).join('')}</div>`:''}</div>`}
+function driverCard(o){
+  const open=o.status!=='closed',noPick=open&&!o.pick,noDrop=open&&!o.drop;
+  let h=`<div class="card" style="grid-column:1/-1;${noPick?'border:2px solid var(--red)':''}"><h4><i class="ti ti-steering-wheel"></i>נהגים${noPick?'<span class="tag t-red" style="margin-right:6px">צריך לבחור נהג איסוף</span>':''}${!noPick&&noDrop?'<span class="tag t-amb" style="margin-right:6px">עוד לא נבחר נהג מסירה</span>':''}</h4>
+    <div class="roles">${roleBox(o,'pick')}${roleBox(o,'drop')}</div>`;
+  if(compose&&compose.id===o.id&&o[compose.role]&&drv(o[compose.role])){const dr=drv(o[compose.role]);
+    h+=`<div class="wa-prev"><div class="to"><i class="ti ti-brand-whatsapp"></i> אל: ${esc(dr.name)} (${ROLE[compose.role].lab}) · ${esc(dr.phone)} · אפשר לערוך לפני השליחה</div><textarea id="drvMsg">${esc(compose.text)}</textarea>${(compose.type==='pickup'||compose.type==='drop')&&o.photo?'<div class="att"><i class="ti ti-photo"></i> תמונת החבילה תצורף להודעה</div>':''}<div class="step"><button class="pri" onclick="sendDrv(${o.id})"><i class="ti ti-send"></i> שליחה ל${esc(dr.name.split(' ')[0])}</button><button onclick="compose=null;render()">ביטול</button></div></div>`}
+  if(o.sent.length)h+=`<div class="sentlog">${o.sent.map(s=>`<div style="color:${s.result==='sent'?'var(--grn)':s.result==='dry'?'var(--amb)':'var(--red)'}"><i class="ti ${s.result==='sent'?'ti-check':s.result==='dry'?'ti-flask':'ti-shield-x'}"></i> ${hhmm(s.t)} · ${s.result==='sent'?'נשלח':s.result==='dry'?'נרשם (מצב יבש)':'נחסם'} ל${esc(s.to)} (${ROLE[s.role].act}): ${MSG[s.type].lab}</div>`).join('')}</div>`;
+  return h+'</div>'}
+function openCompose(id,type,role){const o=ord(id);compose={id,type,role,text:msgText(o,type,role)};render()}
+
+function renderQ(){
+  const items=S.convos.filter(c=>c.needs_reply||c.mode==='human'||c.unhappy).sort((a,b)=>(b.needs_reply-a.needs_reply)||(a.since-b.since));
+  if(!items.find(c=>c.phone===selPhone))selPhone=items[0]?.phone??null;
+  $('list').innerHTML='<h3>פניות לקוחות</h3>'+(items.length?items.map(c=>`<div class="item ${c.phone===selPhone?'sel':''}" onclick="selPhone='${c.phone}';render()">
+    <div class="r1"><span>${esc(c.name)}</span>${c.needs_reply?'<span class="tag t-red">מחכה לתשובה</span>':c.mode==='human'?'<span class="tag t-amb">אצלך</span>':''}</div>
+    <div class="r2">${esc(c.question||c.note||'')}</div>
+    <div style="margin-top:6px;display:flex;gap:6px">${c.unhappy?'<span class="tag t-red">לא מרוצה</span>':''}${c.needs_reply?`<span class="tag t-blu">${ago(c.since)}</span>`:''}</div></div>`).join(''):'<div class="empty">אין פניות שמחכות לך 👌</div>');
+  const c=conv(selPhone);
+  if(!c){$('detail').innerHTML='<div class="empty">אין פניות פתוחות</div>';return}
+  const orders=S.orders.filter(o=>o.phone===c.phone);
+  $('detail').innerHTML=`<div class="dh"><div><h2>${esc(c.name)}</h2><div class="sub">וואטסאפ ${esc(c.phone_fmt)}${c.needs_reply?' · מחכה '+ago(c.since).replace('לפני ',''):''}</div></div></div>
+  <div class="grid">
+    ${c.unhappy?`<div class="card" style="grid-column:1/-1;border:2px solid var(--red)"><h4><i class="ti ti-mood-sad"></i>לקוח לא מרוצה</h4><div>${esc(c.note)}</div><div class="step"><button onclick="unhappyDone('${c.phone}')">טופל</button></div></div>`:''}
+    ${c.question?`<div class="card" style="grid-column:1/-1"><h4><i class="ti ti-message-question"></i>מה הלקוח רוצה</h4><div>${esc(c.question)}</div></div>`:''}
+    ${orders.length?`<div class="card" style="grid-column:1/-1"><h4><i class="ti ti-package"></i>המשלוחים שלו</h4>${orders.map(o=>`<div class="f"><span class="v">#${o.id} · ${esc(o.s.city)} ← ${esc(o.r.city)}</span>${stTag(o)}<button onclick="goOrder(${o.id})">לפנייה</button></div>`).join('')}</div>`:''}
+    ${chatCard(c.phone,'שיחת וואטסאפ')}
+  </div>`;
+  const ch=$('chat');if(ch)ch.scrollTop=ch.scrollHeight}
+
+function renderHome(){
+  const f=k=>S.orders.filter(VIEWS.find(v=>v.k===k).f);
+  const nw=f('new'),op=f('open'),cs=f('cash'),dl=S.orders.filter(o=>o.status==='delivered');
+  const qs=S.convos.filter(c=>c.needs_reply),lateQ=qs.filter(c=>nowMs()-c.since>5*min);
+  const unpaid=S.orders.filter(o=>o.status!=='closed'&&o.pay!=='cash'&&!o.paid);
+  const h=new Date().getHours(),hi=h<12?'בוקר טוב':h<17?'צהריים טובים':'ערב טוב';
+  const tiles=[
+    {k:'new',ic:'ti-inbox',lab:'מחכים לפתיחה בבלדר',val:nw.length,s:'',cl:nw.length?'warm':''},
+    {k:'q',ic:'ti-message-question',lab:'מחכים לתשובה ממך',val:qs.length,s:lateQ.length?`${lateQ.length} מחכים יותר מ־5 דק׳`:'',cl:lateQ.length?'hot':qs.length?'warm':''},
+    {k:'open',ic:'ti-truck-delivery',lab:'בדרך ללקוח',val:op.length,s:'נפתחו בבלדר וטרם נמסרו'},
+    {k:'cash',ic:'ti-cash',lab:'מזומן לאישור',val:cs.length,s:cs.length?`${cs.reduce((a,o)=>a+o.price,0)} ₪ לבדוק`:'',cl:cs.length?'warm':''},
+    {k:'new',ic:'ti-credit-card-off',lab:'ממתינים לתשלום',val:unpaid.length,s:'אשראי, ביט או העברה',cl:unpaid.length?'warm':''},
+    {k:'closed',ic:'ti-send',lab:'נפתחו בבלדר היום',val:S.stats.opened,s:`${S.stats.delivered} נמסרו היום`,cl:'good'},
+  ];
+  const todo=[];
+  qs.sort((a,b)=>a.since-b.since).forEach(c=>todo.push(['d-red','ti-message-circle',`${c.name} מחכה לתשובה`,`${ago(c.since)} · ${c.question}`,`goQ('${c.phone}')`,'לענות']));
+  S.convos.filter(c=>c.unhappy&&!c.needs_reply).forEach(c=>todo.push(['d-red','ti-mood-sad',`${c.name} לא מרוצה`,c.note,`goQ('${c.phone}')`,'לטפל']));
+  nw.slice().sort((a,b)=>a.t-b.t).forEach(o=>todo.push(['d-blu','ti-external-link',`לפתוח בבלדר את פנייה #${o.id}`,`${o.s.name} · ${o.s.city} ← ${o.r.city} · ${ago(o.t)}`,`goOrder(${o.id})`,'לפתוח']));
+  S.orders.filter(o=>o.status==='open'&&!o.drop).forEach(o=>todo.push(['d-amb','ti-steering-wheel',`לבחור נהג מסירה למשלוח #${o.id}`,o.r.city,`goOrder(${o.id})`,'לבחור']));
+  unpaid.filter(o=>nowMs()-o.t>20*min).forEach(o=>todo.push(['d-amb','ti-clock-dollar',`${o.s.name} עוד לא שילם ב${PAY[o.pay]}`,`פנייה #${o.id} · ${ago(o.t)}`,`goOrder(${o.id})`,'לפנייה']));
+  cs.forEach(o=>todo.push(['d-amb','ti-cash',`לאשר מזומן ${o.price} ₪`,`פנייה #${o.id}`,`goOrder(${o.id})`,'לאשר']));
+  dl.filter(o=>o.pay!=='cash'||o.cashOk).forEach(o=>todo.push(['d-grn','ti-circle-check',`לסגור את פנייה #${o.id}`,'המשלוח נמסר',`goOrder(${o.id})`,'לסגור']));
+  $('detail').innerHTML=`<div class="hm">
+    <h2>${hi}</h2><div class="sub">${new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})} · זה מה שקורה עכשיו</div>
+    <div class="tiles">${tiles.map(x=>`<div class="tile ${x.cl||''}" onclick="go('${x.k}')"><div class="lab"><i class="ti ${x.ic}"></i>${x.lab}</div><div class="val">${x.val}</div><div class="s2">${x.s}</div></div>`).join('')}</div>
+    <div class="hgrid">
+      <div class="card"><h4><i class="ti ti-list-check"></i>מה לעשות עכשיו<span style="margin-right:auto;font-size:13px;color:var(--mut)">לפי סדר דחיפות</span></h4>
+        ${todo.length?todo.map(([c,ic,a,b,fn,btn])=>`<div class="todo"><div class="dot ${c}"><i class="ti ${ic}"></i></div><div class="tx">${esc(a)}<small>${esc(b)}</small></div><button onclick="${fn}">${btn}</button></div>`).join(''):'<div class="empty">הכל מטופל 👏</div>'}</div>
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="card"><h4><i class="ti ti-chart-bar"></i>היום</h4><div class="mine">
+          <div><b>${S.stats.orders_today}</b><small>הזמנות חדשות</small></div><div><b>${S.stats.opened}</b><small>נפתחו בבלדר</small></div>
+          <div><b>${S.stats.delivered}</b><small>נמסרו</small></div><div><b>${S.stats.closed}</b><small>פניות נסגרו</small></div>
+          <div style="grid-column:1/-1"><b>${S.stats.answered}</b><small>הודעות שנציגה שלחה ללקוחות</small></div></div></div>
+        <div class="card"><h4><i class="ti ti-activity"></i>פעילות אחרונה</h4><div class="feed">
+          ${S.events.length?S.events.map(([tm,ic,tx])=>`<div><time>${hhmm(tm)}</time><span><i class="ti ${ic}" style="color:var(--n)"></i> ${esc(tx)}</span></div>`).join(''):'<div class="empty">עוד אין פעילות</div>'}</div></div>
+      </div></div></div>`}
+
+function renderDrivers(){
+  $('detail').innerHTML=`<div class="hm"><h2>נהגים</h2><div class="sub">לכל משלוח בוחרים נהג איסוף ונהג מסירה. במצב בדיקה הודעות יוצאות רק למספרים המורשים.</div>
+  <div class="card" style="margin-bottom:18px"><h4><i class="ti ti-user-plus"></i>הוספת נהג</h4><div class="step" style="margin-top:0"><input id="dName" placeholder="שם מלא" style="max-width:240px"><input id="dPhone" placeholder="050-0000000" inputmode="tel" style="max-width:200px"><button class="pri" onclick="addDrv()">הוספה</button></div><div class="err" id="dErr"></div></div>
+  <div class="card"><h4><i class="ti ti-steering-wheel"></i>הנהגים (${S.drivers.length})</h4>
+  ${S.drivers.length?`<table class="dt"><tr><th>שם</th><th>טלפון</th><th>משלוחים פעילים</th><th>זמין לשיבוץ</th><th></th></tr>${S.drivers.map(x=>{const a=S.orders.filter(o=>(o.pick===x.id||o.drop===x.id)&&o.status!=='closed');const allowed=S.sys.allowed.includes(x.phone);
+    return `<tr><td>${esc(x.name)}${allowed?' <span class="tag t-grn">מקבל הודעות בבדיקה</span>':''}</td><td dir="ltr" style="text-align:right">${esc(x.phone)}</td><td>${a.length?a.map(o=>`<a onclick="goOrder(${o.id})">#${o.id}</a> ${[o.pick===x.id?'<span class="tag tg-s">איסוף</span>':'',o.drop===x.id?'<span class="tag tg-r">מסירה</span>':''].join('')}`).join(' · '):'—'}</td><td><label class="chk"><input type="checkbox" ${x.active?'checked':''} onchange="actDrv(${x.id},this.checked)">פעיל</label></td><td style="text-align:left"><button onclick="delDrv(${x.id})"><i class="ti ti-trash"></i> הסרה</button></td></tr>`}).join('')}</table>`:'<div class="empty">עוד אין נהגים.</div>'}</div></div>`}
+
+function go(v){view=v;compose=null;render()}
+function goQ(p){view='q';selPhone=p;render()}
+function goOrder(id){const o=ord(id);if(!o)return;view=o.status==='new'?'new':o.status==='open'?'open':'closed';sel=id;compose=null;render()}
+function pick(id){sel=id;compose=null;render()}
+function openB(id){const v=$('trk').value.trim();if(!/^\d{3,}$/.test(v)){$('trkErr').textContent='הקלידי מספר מעקב (ספרות בלבד)';return}
+  if(!ord(id).pick){$('trkErr').textContent='קודם צריך לבחור נהג איסוף (בכרטיס "נהגים" למעלה)';return}
+  act(()=>api(`/api/orders/${id}/open`,'POST',{tracking:v}))}
+function deliver(id){act(()=>api(`/api/orders/${id}/deliver`))}
+function setCash(id,v){act(()=>api(`/api/orders/${id}/cash`,'POST',{value:v}))}
+function setPaid(id,v){act(()=>api(`/api/orders/${id}/paid`,'POST',{value:v}))}
+function closeR(id){act(async()=>{try{await api(`/api/orders/${id}/close`)}catch(e){$('closeErr').textContent=e.message;throw e}})}
+function setDrv(id,role,v){compose=null;act(()=>api(`/api/orders/${id}/driver`,'POST',{role,driver_id:v?+v:null}))}
+function sendDrv(id){const t=$('drvMsg').value.trim();if(!t){toast('ההודעה ריקה');return}const c=compose;
+  act(async()=>{await api(`/api/orders/${id}/driver-msg`,'POST',{role:c.role,type:c.type,text:t});compose=null})}
+function take(p){act(()=>api(`/api/convos/${p}/take`)).then(()=>$('msg')?.focus())}
+function release(p){act(()=>api(`/api/convos/${p}/release`))}
+function sendClerk(p){const t=$('msg').value.trim();if(!t)return;act(()=>api(`/api/convos/${p}/send`,'POST',{text:t})).then(()=>$('msg')?.focus())}
+function unhappyDone(p){act(()=>api(`/api/convos/${p}/unhappy-done`))}
+function addDrv(){const n=$('dName').value.trim(),p=$('dPhone').value.trim();
+  if(!n){$('dErr').textContent='הקלידי שם';return}if(!/^05\d-?\d{7}$/.test(p.replace(/\s/g,''))){$('dErr').textContent='מספר נייד לא תקין (למשל 050-1234567)';return}
+  act(()=>api('/api/drivers','POST',{name:n,phone:p}))}
+function actDrv(id,v){act(()=>api(`/api/drivers/${id}/active`,'POST',{value:v}))}
+function delDrv(id){const x=drv(id);if(!confirm(`להסיר את ${x.name}?`))return;act(()=>api(`/api/drivers/${id}`,'DELETE'))}
+function resume(){act(()=>api('/api/sending/resume'))}
+
+load(true);setInterval(()=>load(false),4000);
+</script>
+</body>
+</html>

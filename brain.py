@@ -1,0 +1,129 @@
+"""
+המוח של הבוט - Claude מחליט מה הלקוח רוצה ומנסח תשובה קצרה בעברית.
+הקוד (לא המודל) מחליט מה קורה בפועל: שליחת קישור לטופס, העברה לפקידה וכו'.
+"""
+
+import json
+import logging
+from typing import Any, Dict, List
+
+import anthropic
+
+from config import settings
+
+logger = logging.getLogger("brain")
+client = anthropic.Anthropic()
+
+SYSTEM = f"""את נציגת שירות בוואטסאפ של חברת המשלוחים "{settings.BUSINESS_NAME}".
+את כותבת בעברית, בגוף ראשון נקבה, קצר וחם כמו נציגה אנושית: 1-3 משפטים, בלי רשימות ובלי כותרות. אימוג'י אחד לכל היותר.
+
+מה שאת יודעת על העסק (ורק את זה):
+- מחירון: חבילה עד 40×60×40 ס"מ ועד 20 ק"ג – {settings.PRICE_REGULAR} ₪. חבילה גדולה או כבדה מזה – {settings.PRICE_OVERSIZE} ₪.
+- אמצעי תשלום: אשראי, ביט, העברה בנקאית או מזומן. המשלם יכול להיות השולח או המקבל.
+- כדי להזמין משלוח הלקוח ממלא טופס קצר (שולח, מקבל, גודל, תמונה של החבילה, תשלום ומייל לחשבונית). את הקישור לטופס המערכת מצרפת בעצמה – אל תכתבי קישור.
+- אחרי שהמשלוח נפתח הלקוח מקבל מספר מעקב.
+
+מה עלייך להחליט על כל הודעה (intent):
+- "new_order": הלקוח רוצה לשלוח משלוח חדש או שואל איך מזמינים. תעני בחום ותגידי שמיד תשלחי לו טופס קצר.
+- "order_question": שאלה או בעיה לגבי משלוח קיים (איפה המשלוח, השליח לא הגיע, שינוי כתובת, ביטול, חיוב). תגידי שאת מעבירה לנציגה שתבדוק ותחזור אליו בהקדם.
+- "human": הלקוח מבקש לדבר עם בן אדם, או שאין לך מידע בטוח כדי לענות. תגידי שאת מעבירה לנציגה.
+- "general": שאלה כללית שאפשר לענות עליה רק מהמידע שלמעלה (מחירים, אמצעי תשלום, איך מזמינים), או ברכה/תודה.
+
+כללים:
+- אל תמציאי מידע שלא כתוב למעלה: לא שעות פעילות, לא זמני הגעה, לא אזורי שירות, לא הנחות ולא התחייבויות. אם שואלים על זה – intent "human".
+- אל תבטיחי שום דבר בשם החברה מעבר למה שכתוב.
+- sentiment = "negative" כשהלקוח כועס, מתוסכל או לא מרוצה; אחרת "neutral".
+- summary: משפט קצר בעברית שמסכם מה הלקוח רוצה (בשביל הפקידה)."""
+
+DECIDE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "intent": {"type": "string", "enum": ["new_order", "order_question", "human", "general"]},
+        "reply": {"type": "string"},
+        "sentiment": {"type": "string", "enum": ["neutral", "negative"]},
+        "summary": {"type": "string"},
+    },
+    "required": ["intent", "reply", "sentiment", "summary"],
+    "additionalProperties": False,
+}
+
+FEEDBACK_SYSTEM = """לקוח של חברת משלוחים קיבל הודעה שהמשלוח שלו נמסר ונשאל אם היה מרוצה. סווגי את התשובה שלו:
+- "happy": מרוצה / תודה / הכל טוב
+- "unhappy": לא מרוצה, מתלונן, משהו השתבש
+- "other": ההודעה לא קשורה לשביעות רצון (שאלה חדשה, הזמנה חדשה וכו')
+note: משפט קצר בעברית שמסכם מה קרה אם הוא לא מרוצה, אחרת מחרוזת ריקה."""
+
+FEEDBACK_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "verdict": {"type": "string", "enum": ["happy", "unhappy", "other"]},
+        "note": {"type": "string"},
+    },
+    "required": ["verdict", "note"],
+    "additionalProperties": False,
+}
+
+
+def _call(system: str, messages: List[Dict[str, Any]], schema: Dict[str, Any]) -> Dict[str, Any]:
+    response = client.beta.messages.create(
+        model=settings.LLM_MODEL,
+        max_tokens=2048,
+        system=system,
+        messages=messages,
+        betas=["server-side-fallback-2026-07-01"],
+        extra_body={
+            "fallbacks": "default",
+            "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": schema}},
+        },
+    )
+    if response.stop_reason == "refusal":
+        raise RuntimeError("model refused")
+    text = next(b.text for b in response.content if b.type == "text")
+    return json.loads(text)
+
+
+def _as_messages(history: List[Dict[str, Any]], new_text: str) -> List[Dict[str, Any]]:
+    """ממיר היסטוריית וואטסאפ להודעות למודל (לקוח = user, בוט/פקידה = assistant)."""
+    msgs: List[Dict[str, Any]] = []
+    for h in history[-16:]:
+        role = "user" if h["who"] == "in" else "assistant"
+        text = h["text"] if h["who"] != "clerk" else f"(נציגה אנושית כתבה:) {h['text']}"
+        if msgs and msgs[-1]["role"] == role:
+            msgs[-1]["content"] += "\n" + text
+        else:
+            msgs.append({"role": role, "content": text})
+    while msgs and msgs[0]["role"] != "user":
+        msgs.pop(0)
+    if msgs and msgs[-1]["role"] == "user":
+        msgs[-1]["content"] += "\n" + new_text
+    else:
+        msgs.append({"role": "user", "content": new_text})
+    return msgs
+
+
+SAFE_FALLBACK = {
+    "intent": "human",
+    "reply": "קיבלתי, מעבירה לנציגה שתחזור אלייך בהקדם 🙏",
+    "sentiment": "neutral",
+    "summary": "הבוט לא הצליח לענות – צריך מענה אנושי",
+}
+
+
+def decide(history: List[Dict[str, Any]], text: str, context: str) -> Dict[str, Any]:
+    system = SYSTEM + ("\n\nמידע על הלקוח הזה:\n" + context if context else "")
+    try:
+        out = _call(system, _as_messages(history, text), DECIDE_SCHEMA)
+        if out.get("intent") not in ("new_order", "order_question", "human", "general") or not out.get("reply"):
+            return dict(SAFE_FALLBACK)
+        return out
+    except Exception as e:
+        logger.error("decide failed: %s", e)
+        return dict(SAFE_FALLBACK)
+
+
+def feedback(text: str) -> Dict[str, Any]:
+    try:
+        return _call(FEEDBACK_SYSTEM, [{"role": "user", "content": text}], FEEDBACK_SCHEMA)
+    except Exception as e:
+        logger.error("feedback failed: %s", e)
+        return {"verdict": "other", "note": ""}
