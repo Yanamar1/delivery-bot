@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>עולם המשלוחים - לוח בקרה למנהל</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Secular+One&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<style>
+:root{--n:#163A5F;--nd:#0F2B47;--l:#D7E31E;--lb:#EAF2FA;--mut:#4A6480;--bd:#C9D6E3;--bg:#EEF2F6;--red:#C0392B;--redb:#FBEAEA;--grn:#2E7D32;--grnb:#E8F5E9;--amb:#9A6B00;--ambb:#FFF6DB}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:"Secular One",Arial,sans-serif;color:var(--nd);font-size:15px}
+button{font-family:inherit;font-size:14px;cursor:pointer;border-radius:8px;border:1px solid var(--bd);background:#fff;color:var(--n);padding:6px 14px}
+a{color:var(--n)}
+.top{background:#fff;border-bottom:4px solid var(--n);display:flex;align-items:center;justify-content:space-between;padding:8px 28px;gap:16px}
+.top .brand{display:flex;align-items:center;gap:14px}
+.top img{height:54px}
+.top .title{font-size:20px;color:var(--n)}
+.seg{display:flex;background:var(--lb);border-radius:10px;padding:3px}
+.seg button{border:none;background:none;padding:7px 18px}
+.seg button.on{background:var(--n);color:#fff}
+.main{max-width:1280px;margin:0 auto;padding:22px 28px 40px;display:flex;flex-direction:column;gap:18px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.kpi{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px 16px}
+.kpi .lab{color:var(--mut);font-size:13px;display:flex;align-items:center;gap:6px}
+.kpi .val{font-size:30px;margin-top:4px;line-height:1.1}
+.kpi .sub{font-size:12px;color:var(--mut);margin-top:4px}
+.kpi.warn{border-color:#F2C6C6;background:var(--redb)}
+.kpi.warn .val{color:var(--red)}
+.row{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:16px 18px}
+.card h3{margin:0 0 12px;font-weight:400;font-size:17px;color:var(--n);display:flex;align-items:center;gap:8px}
+.card h3 i{background:var(--l);color:var(--nd);border-radius:6px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:17px}
+.card h3 .r{margin-right:auto;font-size:13px;color:var(--mut)}
+.chart{position:relative;height:230px;display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid var(--bd);padding-top:20px}
+.chart .gl{position:absolute;left:0;right:0;border-top:1px dashed #E1E8EF;font-size:11px;color:var(--mut)}
+.chart .gl span{position:absolute;right:-2px;top:-9px;background:#fff;padding-left:4px}
+.bar{flex:1;background:var(--n);border-radius:4px 4px 0 0;min-height:2px;position:relative;cursor:pointer}
+.bar:hover,.bar.hl{background:#2E7BC4}
+.xl{display:flex;gap:3px;margin-top:6px}
+.xl span{flex:1;text-align:center;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden}
+.tip{position:absolute;background:var(--nd);color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:nowrap;transform:translate(50%,-100%);display:none;z-index:2}
+.tip b{color:var(--l);font-weight:400}
+.hb{margin-bottom:12px}
+.hb .t{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.hb .t span:last-child{color:var(--mut)}
+.hb .tr{background:var(--lb);border-radius:4px;height:12px}
+.hb .fl{background:var(--n);height:12px;border-radius:4px}
+.cust{border:1px solid var(--bd);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.cust.done{opacity:.55}
+.cust .h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cust .what{font-size:14px;margin:6px 0;line-height:1.55}
+.cust .meta{font-size:12px;color:var(--mut);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.tag{font-size:12px;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.t-red{background:var(--redb);color:var(--red)}
+.t-grn{background:var(--grnb);color:var(--grn)}
+.t-amb{background:var(--ambb);color:var(--amb)}
+.al{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed #E1E8EF;font-size:14px}
+.al:last-child{border-bottom:none}
+.al i{font-size:18px;margin-top:2px}
+.al small{display:block;color:var(--mut);font-size:12px}
+.wa{background:#E5DDD5;border-radius:10px;padding:14px}
+.bubble{background:#fff;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.7;white-space:pre-line;max-width:100%}
+.bubble small{display:block;text-align:left;color:var(--mut);font-size:11px}
+.set{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;flex-wrap:wrap}
+.set input[type=time]{font-family:inherit;border:1px solid var(--bd);border-radius:8px;padding:5px 8px;color:var(--nd)}
+.sat{display:flex;gap:10px;margin-bottom:12px}
+.sat div{flex:1;border-radius:10px;padding:10px;text-align:center}
+.sat b{display:block;font-size:24px;font-weight:400}
+.sat small{font-size:12px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--nd);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+<style>
+.note{background:var(--ambb);color:var(--amb);border-radius:10px;padding:10px 14px;font-size:14px;display:flex;gap:8px;align-items:center}
+.empty{color:var(--mut);font-size:14px;padding:10px 0}
+.err{color:var(--red);font-size:13px;margin-top:6px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.row{grid-template-columns:1fr}.top{padding:8px 14px}.main{padding:14px}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><img src="/static/logo.png" alt="עולם המשלוחים"><span class="title">לוח בקרה למנהל</span></div>
+  <div class="seg" id="seg"><button data-p="day">היום</button><button data-p="week" class="on">7 ימים</button><button data-p="month">30 יום</button></div>
+</div>
+<div class="main">
+  <div class="note"><i class="ti ti-info-circle"></i><span>שרת בדיקה חינמי: כל עדכון של השרת מוחק את הנתונים, והסיכום היומי לא יוצא כשהשרת ישן.</span></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="row">
+    <div class="card"><h3><i class="ti ti-chart-bar"></i><span id="chTitle">הזמנות</span><span class="r" id="chSub"></span></h3>
+      <div class="chart" id="chart"></div><div class="xl" id="xl"></div></div>
+    <div class="card"><h3><i class="ti ti-cash"></i>הכנסות לפי אמצעי תשלום</h3><div id="pay"></div></div>
+  </div>
+  <div class="row">
+    <div class="card"><h3><i class="ti ti-mood-sad"></i>לקוחות לא מרוצים<span class="r">30 הימים האחרונים</span></h3><div id="unhappy"></div></div>
+    <div class="card"><h3><i class="ti ti-star"></i>שביעות רצון</h3><div id="sat"></div>
+      <h3 style="margin-top:18px"><i class="ti ti-bell"></i>התראות</h3><div id="alerts"></div></div>
+  </div>
+  <div class="row">
+    <div class="card"><h3><i class="ti ti-brand-whatsapp"></i>הסיכום היומי בוואטסאפ<span class="r" id="sumTo"></span></h3>
+      <div class="wa"><div class="bubble" id="summary"></div></div>
+      <div class="set"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sumOn"> לשלוח סיכום כל יום בשעה</label><input type="time" id="sumTime"><button id="sendNow">שליחה עכשיו לבדיקה</button></div>
+      <div class="err" id="sumErr"></div>
+    </div>
+    <div class="card"><h3><i class="ti ti-clock"></i>זמני טיפול</h3><div id="times"></div></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+let P='week',D=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('he-IL');
+function toast(s){const e=$('toast');e.textContent=s;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),3000)}
+async function api(path,method='GET',body){const r=await fetch(location.origin+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  let d={};try{d=await r.json()}catch(_){} if(!r.ok){toast(d.detail||'הפעולה נכשלה');throw 0} return d}
+async function load(){try{D=await api('/api/manager/stats?period='+P)}catch(_){return}render()}
+function render(){
+  const k=D.kpi,bs=k.by_status;
+  const kp=[
+    {ic:'ti-package',lab:'הזמנות',val:fmt(k.ships),sub:P==='day'?'היום עד עכשיו':(k.ships?`ממוצע ${k.ships_avg} ליום עם הזמנות`:'')},
+    {ic:'ti-coin',lab:'הכנסות מהזמנות',val:fmt(k.revenue)+' ₪',sub:`${k.oversize} חבילות חריגות`},
+    {ic:'ti-cash',lab:'מזומן שעוד לא אושר',val:k.cash_count,sub:k.cash_count?`${fmt(k.cash_sum)} ₪ · הישן ביותר ${k.cash_oldest}`:'',warn:k.cash_count>0},
+    {ic:'ti-mood-sad',lab:'לקוחות לא מרוצים',val:k.unhappy_open,sub:k.unhappy_open?'ממתינים לטיפול':'',warn:k.unhappy_open>0},
+    {ic:'ti-hourglass',lab:'פניות פתוחות',val:k.open_total,sub:`${bs.new} לפתיחה · ${bs.open} בדרך · ${bs.delivered} לסגירה`},
+  ];
+  $('kpis').innerHTML=kp.map(c=>`<div class="kpi ${c.warn?'warn':''}"><div class="lab"><i class="ti ${c.ic}"></i>${c.lab}</div><div class="val">${c.val}</div><div class="sub">${c.sub}</div></div>`).join('');
+  const s=D.series;
+  $('chTitle').textContent=P==='day'?'הזמנות לפי שעה – היום':'הזמנות לפי יום';
+  $('chSub').textContent=`סה״כ ${fmt(k.ships)}`;
+  const max=Math.max(...s.map(d=>d.v)),top=max<=5?5:Math.ceil(max/10)*10,ch=$('chart');
+  const gap=P==='month'?4:P==='day'?10:24;ch.style.gap=gap+'px';$('xl').style.gap=gap+'px';
+  ch.innerHTML='<div class="tip" id="tip"></div>'+[0.5,1].map(f=>`<div class="gl" style="bottom:${f*210}px"><span>${Math.round(top*f*10)/10}</span></div>`).join('')+s.map((d,i)=>`<div class="bar" data-i="${i}" style="height:${d.v/top*210}px"></div>`).join('');
+  $('xl').innerHTML=s.map(d=>`<span>${d.x}</span>`).join('');
+  const tip=$('tip');
+  ch.querySelectorAll('.bar').forEach(b=>{b.onmouseenter=()=>{const d=s[b.dataset.i];tip.innerHTML=`${d.full}: <b>${d.v} הזמנות</b>`;tip.style.display='block';const r=b.getBoundingClientRect(),cr=ch.getBoundingClientRect();tip.style.right=(cr.right-r.right+r.width/2)+'px';tip.style.top=(r.top-cr.top-6)+'px'};b.onmouseleave=()=>tip.style.display='none'});
+  const tot=D.pay.reduce((a,p)=>a+p.sum,0),mx=Math.max(1,...D.pay.map(p=>p.sum));
+  $('pay').innerHTML=tot?D.pay.map(p=>`<div class="hb"><div class="t"><span>${p.name}</span><span>${fmt(p.sum)} ₪ · ${Math.round(p.sum/tot*100)}% · ${p.count} הזמנות</span></div><div class="tr"><div class="fl" style="width:${p.sum/mx*100}%"></div></div></div>`).join(''):'<div class="empty">אין הזמנות בתקופה הזו</div>';
+  const st=D.sat;
+  $('sat').innerHTML=`<div class="sat"><div style="background:var(--grnb);color:var(--grn)"><b>${st.happy}</b><small>מרוצים</small></div><div style="background:var(--redb);color:var(--red)"><b>${st.sad}</b><small>לא מרוצים</small></div><div style="background:var(--lb);color:var(--n)"><b>${st.none}</b><small>לא ענו</small></div></div><div style="font-size:13px;color:var(--mut)">${st.review_on?`קישור לביקורת בגוגל נשלח ל־${st.review_sent} לקוחות`:'קישור לביקורת בגוגל עוד לא הוגדר, לכן לא נשלח'}</div>`;
+  $('unhappy').innerHTML=D.complaints.length?D.complaints.map(u=>`<div class="cust ${u.status==='done'?'done':''}">
+    <div class="h"><span>${esc(u.name)}${u.order_id?' · פנייה #'+u.order_id:''}</span>${u.status==='done'?'<span class="tag t-grn">טופל</span>':'<span class="tag t-red">ממתין לטיפול</span>'}</div>
+    <div class="what">${esc(u.note)}</div>
+    <div class="meta"><span><i class="ti ti-phone"></i> <a href="tel:${esc(u.phone)}">${esc(u.phone)}</a></span><span>${esc(u.ago)}</span><span>${esc(u.source)}</span>
+    ${u.status==='open'?`<button style="margin-right:auto" onclick="doneU(${u.id})">סימון כטופל</button>`:''}</div></div>`).join(''):'<div class="empty">אין לקוחות לא מרוצים 🎉</div>';
+  $('alerts').innerHTML=D.alerts.length?D.alerts.map(a=>`<div class="al"><i class="ti ${a.ic}" style="color:var(--${a.c})"></i><div>${esc(a.t)}<small>${esc(a.s)}</small></div></div>`).join(''):'<div class="empty">אין התראות כרגע</div>';
+  const t=D.times,row=(a,b)=>`<div class="al" style="justify-content:space-between;align-items:center"><span>${a}</span><span class="tag ${b?'t-grn':''}" style="font-size:14px">${b||'אין עדיין נתונים'}</span></div>`;
+  $('times').innerHTML=row('מהזמנה עד פתיחה בבלדר',t.to_open)+row('מהודעת לקוח עד מענה של הפקידה',t.reply)+row('מפתיחה ועד מסירה',t.to_deliver)+'<div style="font-size:12px;color:var(--mut);margin-top:6px">ממוצעים בתקופה שנבחרה</div>';
+  const sm=D.summary;
+  $('summary').innerHTML=esc(sm.text)+`<small>${sm.time}</small>`;
+  if(document.activeElement!==$('sumTime'))$('sumTime').value=sm.time;
+  $('sumOn').checked=sm.on;
+  $('sumTo').textContent=sm.phone?'נשלח אל '+sm.phone:'';
+  $('sumErr').textContent=sm.phone?'':'עוד לא הוגדר לאיזה מספר לשלוח את הסיכום, לכן הוא לא יוצא.';
+}
+async function doneU(id){try{await api(`/api/manager/complaints/${id}/done`,'POST')}catch(_){return}toast('סומן כטופל');load()}
+async function saveSum(){try{await api('/api/manager/summary/settings','POST',{on:$('sumOn').checked,time:$('sumTime').value})}catch(_){return}toast($('sumOn').checked?'הסיכום היומי יישלח בשעה '+$('sumTime').value:'הסיכום היומי כבוי');load()}
+$('sumOn').onchange=saveSum;$('sumTime').onchange=saveSum;
+$('sendNow').onclick=async()=>{let d;try{d=await api('/api/manager/summary/send','POST')}catch(_){return}const s=d.send;
+  toast(s.result==='sent'?'הסיכום נשלח בוואטסאפ':s.result==='dry'?'מצב בדיקה יבש: נרשם ולא נשלח':'לא נשלח: '+(s.reason_text||s.reason))};
+$('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;P=b.dataset.p;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));load()};
+load();setInterval(load,30000);
+</script>
+</body>
+</html>

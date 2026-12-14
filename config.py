@@ -54,6 +54,10 @@ class Settings:
     PUBLIC_URL: str = os.getenv("PUBLIC_URL", "http://localhost:8100").rstrip("/")
     CLERK_USER: str = os.getenv("CLERK_USER", "admin")
     CLERK_PASSWORD: str = os.getenv("CLERK_PASSWORD", "")
+    MANAGER_USER: str = os.getenv("MANAGER_USER", "manager")
+    MANAGER_PASSWORD: str = os.getenv("MANAGER_PASSWORD", "")
+    # לאן נשלח הסיכום היומי. ריק = לא נשלח. חייב להיות גם ברשימת המורשים כדי שהשער יעביר.
+    MANAGER_PHONE: str = os.getenv("MANAGER_PHONE", "")
     DB_PATH: str = os.getenv("DB_PATH", str(BASE_DIR / "delivery.db"))
     UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads"))
 

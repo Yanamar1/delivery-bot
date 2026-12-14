@@ -64,6 +64,13 @@ CREATE TABLE IF NOT EXISTS events(
 CREATE TABLE IF NOT EXISTS sends(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, phone TEXT, kind TEXT, result TEXT, detail TEXT
 );
+CREATE TABLE IF NOT EXISTS complaints(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT, order_id INTEGER, ts REAL, note TEXT,
+  source TEXT, status TEXT DEFAULT 'open', done_at REAL
+);
+CREATE TABLE IF NOT EXISTS responses(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT, ts REAL, seconds REAL
+);
 CREATE TABLE IF NOT EXISTS kv(
   key TEXT PRIMARY KEY, value TEXT
 );
@@ -162,3 +169,18 @@ def update_order(order_id: int, **fields: Any) -> None:
     fields["updated_at"] = time.time()
     cols = ", ".join(f"{k}=?" for k in fields)
     run(f"UPDATE orders SET {cols} WHERE id=?", tuple(fields.values()) + (order_id,))
+
+
+def complaint(phone: str, note: str, source: str, order_id: Optional[int] = None) -> None:
+    """רושם לקוח לא מרוצה. אם כבר יש תלונה פתוחה מאותו לקוח - מעדכן אותה במקום לפתוח חדשה."""
+    cur = one("SELECT id FROM complaints WHERE phone=? AND status='open' ORDER BY id DESC LIMIT 1", (phone,))
+    if cur:
+        run("UPDATE complaints SET note=?, ts=?, order_id=COALESCE(?, order_id) WHERE id=?",
+            (note, time.time(), order_id, cur["id"]))
+    else:
+        run("INSERT INTO complaints(phone, order_id, ts, note, source) VALUES(?,?,?,?,?)",
+            (phone, order_id, time.time(), note, source))
+
+
+def complaints_done(phone: str) -> None:
+    run("UPDATE complaints SET status='done', done_at=? WHERE phone=? AND status='open'", (time.time(), phone))

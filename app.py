@@ -25,6 +25,7 @@ from pydantic import BaseModel
 import brain
 import db
 import gate
+import manager
 from config import BASE_DIR, normalize_phone, settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -32,7 +33,11 @@ logger = logging.getLogger("app")
 
 STATIC = BASE_DIR / "static"
 UPLOADS = Path(settings.UPLOAD_DIR)
-IL_TZ = timezone(timedelta(hours=2))  # שעון ישראל (חורף). מספיק לחישוב "היום".
+try:
+    from zoneinfo import ZoneInfo
+    IL_TZ = ZoneInfo("Asia/Jerusalem")
+except Exception:  # אם אין מאגר אזורי זמן
+    IL_TZ = timezone(timedelta(hours=2))
 
 PAY_NAMES = {"credit": "אשראי", "bit": "ביט", "bank": "העברה בנקאית", "cash": "מזומן"}
 _seen: Dict[str, float] = {}
@@ -55,22 +60,23 @@ async def lifespan(app: FastAPI):
     db.init()
     if not settings.ALLOWED_NUMBERS:
         logger.warning("ALLOWED_NUMBERS is empty - the bot will not answer or send to anyone")
-    task = asyncio.create_task(_monitor_loop())
+    tasks = [asyncio.create_task(_monitor_loop()), asyncio.create_task(manager.summary_loop())]
     yield
-    task.cancel()
+    for t in tasks:
+        t.cancel()
 
 
 app = FastAPI(lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 
-security = HTTPBasic()
+security = HTTPBasic(realm="clerk")
 
 
 def clerk_auth(creds: HTTPBasicCredentials = Depends(security)) -> str:
     ok_user = secrets.compare_digest(creds.username, settings.CLERK_USER)
     ok_pass = bool(settings.CLERK_PASSWORD) and secrets.compare_digest(creds.password, settings.CLERK_PASSWORD)
     if not (ok_user and ok_pass):
-        raise HTTPException(status_code=401, detail="unauthorized", headers={"WWW-Authenticate": "Basic"})
+        raise HTTPException(status_code=401, detail="unauthorized", headers={"WWW-Authenticate": 'Basic realm="clerk"'})
     return creds.username
 
 
@@ -202,6 +208,7 @@ async def handle_incoming(phone: str, sender_name: str, text: str, wa_id: str = 
                 note = fb.get("note") or text[:200]
                 db.update_convo(phone, needs_reply=1, waiting_since=time.time(), question=text[:300],
                                 unhappy=1, unhappy_note=note)
+                db.complaint(phone, note, "feedback", order_id)
                 db.event("ti-mood-sad", f"{customer_name(phone)} לא מרוצה ממשלוח #{order_id}: {note}")
                 await say(phone, "מצטערת לשמוע 😔 מעבירה לנציגה שתחזור אלייך בהקדם.", "feedback")
             return
@@ -218,6 +225,8 @@ async def handle_incoming(phone: str, sender_name: str, text: str, wa_id: str = 
         fields = dict(needs_reply=1, waiting_since=c["waiting_since"] or time.time(), question=d["summary"] or text[:300])
         if d["sentiment"] == "negative":
             fields.update(unhappy=1, unhappy_note=d["summary"] or text[:200])
+            last = db.one("SELECT id FROM orders WHERE phone=? ORDER BY id DESC LIMIT 1", (phone,))
+            db.complaint(phone, d["summary"] or text[:200], "chat", last["id"] if last else None)
         db.update_convo(phone, **fields)
         db.event("ti-message-question", f"{customer_name(phone)}: {d['summary'] or text[:80]} · הבוט העביר אלייך")
 
@@ -561,10 +570,14 @@ async def convo_send(phone: str, body: Text, _: str = Depends(clerk_auth)):
     text = body.text.strip()
     if not text:
         raise HTTPException(422, "ההודעה ריקה")
+    c = db.convo(p)
     db.update_convo(p, mode="human")
     res = await gate.send(p, text, "clerk")
     if res["ok"]:
         db.add_message(p, "clerk", text)
+        if c["needs_reply"] and c["waiting_since"]:
+            db.run("INSERT INTO responses(phone, ts, seconds) VALUES(?,?,?)",
+                   (p, time.time(), time.time() - c["waiting_since"]))
         db.update_convo(p, needs_reply=0, waiting_since=None)
     return {"ok": res["ok"], "send": res}
 
@@ -572,6 +585,7 @@ async def convo_send(phone: str, body: Text, _: str = Depends(clerk_auth)):
 @app.post("/api/convos/{phone}/unhappy-done")
 async def convo_unhappy_done(phone: str, _: str = Depends(clerk_auth)):
     db.update_convo(normalize_phone(phone), unhappy=0)
+    db.complaints_done(normalize_phone(phone))
     return {"ok": True}
 
 
@@ -616,6 +630,9 @@ async def sending_resume(_: str = Depends(clerk_auth)):
     db.kv_set("paused_reason", "")
     db.event("ti-player-play", "השליחה חודשה")
     return {"ok": True}
+
+
+app.include_router(manager.router)
 
 
 @app.get("/health")
