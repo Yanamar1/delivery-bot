@@ -804,11 +804,15 @@ EMAIL_OK = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 @app.post("/api/suppliers")
 async def supplier_add(body: SupplierNew, _: str = Depends(clerk_auth)):
-    name, phone, email = body.name.strip(), body.phone.strip().replace(" ", ""), body.email.strip()
+    name, email = body.name.strip(), body.email.strip()
     if not name:
         raise HTTPException(422, "חסר שם")
-    if not re.fullmatch(r"0\d{1,2}-?\d{7}", phone):
+    # כל צורת כתיבה: 052-646-7447, 0526467447, +972 52 646 7447, (03) 1234567 וכו'
+    n = normalize_phone(body.phone)
+    if not (n.startswith("972") and len(n) in (11, 12)) and not (body.phone.strip().startswith("+") and 8 <= len(n) <= 15):
         raise HTTPException(422, "מספר טלפון לא תקין")
+    phone = fmt_phone(n) if n.startswith("972") and len(n) == 12 else (
+        "0" + n[3] + "-" + n[4:] if n.startswith("972") else "+" + n)
     if email and not EMAIL_OK.match(email):
         raise HTTPException(422, "כתובת מייל לא תקינה")
     db.run("INSERT INTO suppliers(name, phone, email, active) VALUES(?,?,?,1)", (name, phone, email))

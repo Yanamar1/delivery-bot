@@ -414,8 +414,9 @@ function renderSups(){const L=S.suppliers||[];
   <div class="card"><h4><i class="ti ti-building-warehouse"></i>הספקים (${L.length})</h4>
   ${L.length?`<table class="dt"><tr><th>שם</th><th>טלפון</th><th>מייל</th><th>משלוחים פעילים</th><th>זמין לשיבוץ</th><th></th></tr>${L.map(x=>{const a=S.orders.filter(o=>o.sup===x.id&&o.status!=='closed');const allowed=S.sys.allowed.includes(x.phone);
     return `<tr><td>${esc(x.name)}${allowed?' <span class="tag t-grn">מקבל הודעות בבדיקה</span>':''}</td><td dir="ltr" style="text-align:right">${esc(x.phone)}</td><td dir="ltr" style="text-align:right">${esc(x.email||'—')}</td><td>${a.length?a.map(o=>`<a onclick="goOrder(${o.id})">#${o.id}</a>`).join(' · '):'—'}</td><td><label class="chk"><input type="checkbox" ${x.active?'checked':''} onchange="actSup(${x.id},this.checked)">פעיל</label></td><td style="text-align:left"><button onclick="delSup(${x.id})"><i class="ti ti-trash"></i> הסרה</button></td></tr>`}).join('')}</table>`:'<div class="empty">עוד אין ספקים. הוסיפי את הספק הראשון למעלה.</div>'}</div></div>`}
-function addSup(){const n=$('spName').value.trim(),p=$('spPhone').value.trim().replace(/\s/g,''),m=$('spMail').value.trim();
-  if(!n){$('spErr').textContent='הקלידי שם';return}if(!/^0\d{1,2}-?\d{7}$/.test(p)){$('spErr').textContent='מספר טלפון לא תקין (למשל 050-1234567)';return}
+function addSup(){const n=$('spName').value.trim(),p=$('spPhone').value.trim(),m=$('spMail').value.trim();
+  if(!n){$('spErr').textContent='הקלידי שם';return}{const d=p.replace(/\D/g,''),il=d.startsWith('972')?d.length===11||d.length===12:d.startsWith('0')&&(d.length===9||d.length===10);
+  if(!il&&!(p.startsWith('+')&&d.length>=8&&d.length<=15)){$('spErr').textContent='מספר טלפון לא תקין. אפשר לכתוב בכל צורה, למשל 050-123-4567 או +972501234567';return}}
   if(m&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){$('spErr').textContent='כתובת מייל לא תקינה';return}
   act(()=>api('/api/suppliers','POST',{name:n,phone:p,email:m}))}
 function actSup(id,v){act(()=>api(`/api/suppliers/${id}/active`,'POST',{value:v}))}
