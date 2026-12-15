@@ -144,11 +144,19 @@ async def webhook(request: Request, background: BackgroundTasks):
     except Exception:
         return JSONResponse({"error": "invalid json"}, status_code=400)
 
-    if data.get("typeWebhook") != "incomingMessageReceived":
-        return {"ok": True, "skipped": data.get("typeWebhook")}
-
+    tw = data.get("typeWebhook")
     sender = data.get("senderData", {})
     chat_id = sender.get("chatId", "")
+    if tw == "outgoingMessageReceived":
+        # הודעה שבעל המספר כתב מהטלפון. מטפלים רק בצ'אט "הודעה לעצמי" (לבדיקות),
+        # וכל השאר - בלי לשמור ובלי לרשום כלום
+        if not settings.SELF_CHAT_NUMBER or chat_id != f"{settings.SELF_CHAT_NUMBER}@c.us":
+            return {"ok": True, "skipped": "outgoing"}
+    elif tw != "incomingMessageReceived":
+        return {"ok": True, "skipped": tw}
+    if data.get("idMessage", "") in gate.SENT_IDS:   # הבוט לא עונה להודעות של עצמו
+        return {"ok": True, "skipped": "own_message"}
+
     if not chat_id.endswith("@c.us"):          # קבוצות, ערוצים וכו' - מתעלמים
         return {"ok": True, "skipped": "not_private"}
     phone = normalize_phone(chat_id.replace("@c.us", ""))

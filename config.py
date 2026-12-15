@@ -44,6 +44,8 @@ class Settings:
     ALLOWED_NUMBERS = {
         normalize_phone(p) for p in os.getenv("ALLOWED_NUMBERS", "").split(",") if p.strip()
     }
+    # מספר הוואטסאפ של הבוט עצמו. כשמוגדר: אפשר לבדוק את הבוט בצ'אט "הודעה לעצמי"
+    SELF_CHAT_NUMBER: str = normalize_phone(os.getenv("SELF_CHAT_NUMBER", ""))
     # DRY_RUN=true: שום הודעה לא יוצאת לוואטסאפ, רק נרשמת. ברירת המחדל היא בטוחה.
     DRY_RUN: bool = _bool("DRY_RUN", True)
     MAX_SENDS_PER_HOUR: int = int(os.getenv("MAX_SENDS_PER_HOUR", "30"))

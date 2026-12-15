@@ -29,6 +29,10 @@ def _green(method: str) -> str:
     return f"{settings.GREEN_API_URL}/waInstance{settings.GREEN_API_INSTANCE}/{method}/{settings.GREEN_API_TOKEN}"
 
 
+# מזהי הודעות שהבוט עצמו שלח - כדי שבצ'אט עם עצמך הוא לא יענה לעצמו
+SENT_IDS: dict = {}
+
+
 def is_allowed(phone: str) -> bool:
     return normalize_phone(phone) in settings.ALLOWED_NUMBERS
 
@@ -101,6 +105,15 @@ async def send(phone: str, text: str, kind: str, human_delay: bool = False,
             else:
                 r = await client.post(_green("sendMessage"), json={"chatId": chat_id, "message": text})
             r.raise_for_status()
+        try:
+            mid = r.json().get("idMessage")
+            if mid:
+                now = time.time()
+                for k in [k for k, t in SENT_IDS.items() if now - t > 3600]:
+                    SENT_IDS.pop(k, None)
+                SENT_IDS[mid] = now
+        except Exception:
+            pass
         _log(p, kind, "sent", text[:200])
         return {"ok": True, "result": "sent"}
     except Exception as e:  # רשת / שגיאת גרין
