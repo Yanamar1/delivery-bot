@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS orders(
   r_name TEXT, r_phone TEXT, r_street TEXT, r_house TEXT, r_apt TEXT, r_city TEXT,
   size TEXT, price INTEGER, payer TEXT, pay TEXT, email TEXT, photo TEXT,
   paid INTEGER DEFAULT 0, cash_ok INTEGER DEFAULT 0, tracking TEXT,
-  pick_driver INTEGER, drop_driver INTEGER, feedback TEXT,
+  pick_driver INTEGER, drop_driver INTEGER, supplier INTEGER, sup_new INTEGER DEFAULT 0, feedback TEXT,
   opened_at REAL, delivered_at REAL, closed_at REAL
 );
 CREATE TABLE IF NOT EXISTS messages(
@@ -68,6 +68,9 @@ CREATE TABLE IF NOT EXISTS complaints(
   id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT, order_id INTEGER, ts REAL, note TEXT,
   source TEXT, status TEXT DEFAULT 'open', done_at REAL
 );
+CREATE TABLE IF NOT EXISTS suppliers(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, email TEXT, active INTEGER DEFAULT 1
+);
 CREATE TABLE IF NOT EXISTS responses(
   id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT, ts REAL, seconds REAL
 );
@@ -90,6 +93,11 @@ def init() -> None:
     with _lock:
         c = conn()
         c.executescript(SCHEMA)
+        # עמודות שנוספו אחרי שהטבלה כבר נוצרה
+        cols = {r[1] for r in c.execute("PRAGMA table_info(orders)").fetchall()}
+        for col, typ in (("supplier", "INTEGER"), ("sup_new", "INTEGER DEFAULT 0")):
+            if col not in cols:
+                c.execute(f"ALTER TABLE orders ADD COLUMN {col} {typ}")
         # מספרי פניות מתחילים מ-1001
         if c.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0 and \
                 c.execute("SELECT seq FROM sqlite_sequence WHERE name='orders'").fetchone() is None:

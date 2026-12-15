@@ -184,7 +184,37 @@ async def webhook(request: Request, background: BackgroundTasks):
     return {"ok": True}
 
 
+def _supplier_reply_target(phone: str) -> Optional[Dict[str, Any]]:
+    """אם ההודעה הגיעה מספק מסירה - מחזיר את הספק ואת המשלוח שאליו היא שייכת.
+    מספר שהוא גם לקוח (למשל בבדיקות) נחשב ספק רק אם ההודעה האחרונה שיצאה אליו הייתה הודעת ספק."""
+    sup = next((x for x in db.q("SELECT * FROM suppliers") if normalize_phone(x["phone"]) == phone), None)
+    if not sup:
+        return None
+    is_customer = db.one("SELECT id FROM orders WHERE phone=? LIMIT 1", (phone,))
+    if is_customer:
+        last = db.one("SELECT kind FROM sends WHERE phone=? AND result IN ('sent','dry') ORDER BY id DESC LIMIT 1",
+                      (phone,))
+        if not last or not last["kind"].startswith("supplier:"):
+            return None
+    m = db.one("SELECT order_id FROM driver_msgs WHERE role='sup' AND driver_id=? AND type!='reply' "
+               "ORDER BY id DESC LIMIT 1", (sup["id"],))
+    if not m:
+        m = db.one("SELECT id AS order_id FROM orders WHERE supplier=? AND status!='closed' ORDER BY id DESC LIMIT 1",
+                   (sup["id"],))
+    return {"sup": sup, "order_id": m["order_id"] if m else None}
+
+
 async def handle_incoming(phone: str, sender_name: str, text: str, wa_id: str = "") -> None:
+    t = _supplier_reply_target(phone)
+    if t:
+        sup, oid = t["sup"], t["order_id"]
+        db.run("INSERT INTO driver_msgs(order_id, role, type, driver_id, driver_name, ts, text, result) "
+               "VALUES(?,?,?,?,?,?,?,?)", (oid, "sup", "reply", sup["id"], sup["name"], time.time(), text, "in"))
+        if oid:
+            db.update_order(oid, sup_new=1)
+        db.event("ti-building-warehouse", f"עדכון מ{sup['name']}" + (f" על משלוח #{oid}" if oid else "") + f": {text[:80]}")
+        return
+
     db.upsert_customer(phone, sender_name)
     db.add_message(phone, "in", text, wa_id)
     c = db.convo(phone)
@@ -359,7 +389,8 @@ def _order_out(o: Dict[str, Any], prof: Dict[str, Dict[str, Any]], sent: Dict[in
         "paid": bool(o["paid"]), "cashOk": bool(o["cash_ok"]),
         "size": "רגילה" if o["size"] == "regular" else "חריגה", "price": o["price"],
         "payer": "מוען" if o["payer"] == "sender" else "נמען", "pay": o["pay"], "email": o["email"],
-        "tracking": o["tracking"], "pick": o["pick_driver"], "drop": o["drop_driver"], "feedback": o["feedback"],
+        "tracking": o["tracking"], "pick": o["pick_driver"], "drop": o["drop_driver"],
+        "sup": o["supplier"], "sup_new": bool(o["sup_new"]), "feedback": o["feedback"],
         "photo": f"/api/photo/{o['photo']}" if o["photo"] else None,
         "s": {"name": o["s_name"], "phone": o["s_phone"], "addr": addr(o, "s"), "city": o["s_city"]},
         "r": {"name": o["r_name"], "phone": o["r_phone"], "addr": addr(o, "r"), "city": o["r_city"]},
@@ -387,7 +418,8 @@ async def state(_: str = Depends(clerk_auth)):
         ids = tuple(o["id"] for o in orders)
         for m in db.q(f"SELECT * FROM driver_msgs WHERE order_id IN ({','.join('?' * len(ids))}) ORDER BY id", ids):
             sent.setdefault(m["order_id"], []).append(
-                {"t": m["ts"] * 1000, "role": m["role"], "type": m["type"], "to": m["driver_name"], "result": m["result"]})
+                {"t": m["ts"] * 1000, "role": m["role"], "type": m["type"], "to": m["driver_name"], "result": m["result"],
+                 "text": m["text"] if m["type"] == "reply" else ""})
 
     convos = db.q("SELECT * FROM convos WHERE needs_reply=1 OR mode='human' OR unhappy=1")
     chat_phones = set(phones) | {c["phone"] for c in convos}
@@ -420,6 +452,7 @@ async def state(_: str = Depends(clerk_auth)):
         } for c in convos],
         "chats": chats, "names": names,
         "drivers": db.q("SELECT * FROM drivers ORDER BY id"),
+        "suppliers": db.q("SELECT * FROM suppliers ORDER BY id"),
         "events": [[e["ts"] * 1000, e["icon"], e["text"]] for e in db.q("SELECT * FROM events ORDER BY id DESC LIMIT 12")],
         "stats": stats,
     }
@@ -512,7 +545,10 @@ async def order_driver(order_id: int, body: DriverSet, _: str = Depends(clerk_au
     col = "pick_driver" if body.role == "pick" else "drop_driver"
     if body.driver_id is not None and not db.one("SELECT id FROM drivers WHERE id=?", (body.driver_id,)):
         raise HTTPException(422, "נהג לא קיים")
-    db.update_order(order_id, **{col: body.driver_id})
+    fields = {col: body.driver_id}
+    if body.role == "drop" and body.driver_id:
+        fields["supplier"] = None
+    db.update_order(order_id, **fields)
     if body.driver_id:
         d = db.one("SELECT name FROM drivers WHERE id=?", (body.driver_id,))
         db.event("ti-steering-wheel", f"{d['name']} שובץ ל{'איסוף' if body.role == 'pick' else 'מסירה'} של משלוח #{order_id}")
@@ -546,8 +582,86 @@ async def order_driver_msg(order_id: int, body: DriverMsg, _: str = Depends(cler
     return {"ok": res["ok"], "send": res}
 
 
+class SupplierSet(BaseModel):
+    supplier_id: Optional[int] = None
+
+
+@app.post("/api/orders/{order_id}/supplier")
+async def order_supplier(order_id: int, body: SupplierSet, _: str = Depends(clerk_auth)):
+    _get_order(order_id)
+    sup = None
+    if body.supplier_id is not None:
+        sup = db.one("SELECT * FROM suppliers WHERE id=?", (body.supplier_id,))
+        if not sup:
+            raise HTTPException(422, "ספק לא קיים")
+    fields: Dict[str, Any] = {"supplier": body.supplier_id}
+    if sup:
+        fields["drop_driver"] = None   # המסירה עוברת לספק במקום לנהג שלנו
+    db.update_order(order_id, **fields)
+    if sup:
+        db.event("ti-building-warehouse", f"משלוח #{order_id} הועבר למסירה של {sup['name']}")
+    return {"ok": True}
+
+
+SUP_TYPES = ("handoff", "remind", "check", "other")
+
+
+class SupplierMsg(BaseModel):
+    type: str
+    text: str
+    channel: str = "wa"
+
+
+@app.post("/api/orders/{order_id}/supplier-msg")
+async def order_supplier_msg(order_id: int, body: SupplierMsg, _: str = Depends(clerk_auth)):
+    o = _get_order(order_id)
+    if body.type not in SUP_TYPES or body.channel not in ("wa", "mail"):
+        raise HTTPException(422)
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "ההודעה ריקה")
+    sup = db.one("SELECT * FROM suppliers WHERE id=?", (o["supplier"],)) if o["supplier"] else None
+    if not sup:
+        raise HTTPException(422, "לא נבחר ספק")
+    if body.channel == "mail":
+        # המייל עצמו נפתח בתוכנת המייל של הפקידה, כאן רק רושמים שהוא נשלח
+        if not sup["email"]:
+            raise HTTPException(422, "לספק הזה אין כתובת מייל")
+        res = {"ok": True, "result": "mail"}
+    else:
+        photo = str(UPLOADS / o["photo"]) if o["photo"] and body.type == "handoff" else None
+        res = await gate.send(sup["phone"], text, f"supplier:{body.type}", photo_path=photo)
+    db.run("INSERT INTO driver_msgs(order_id, role, type, driver_id, driver_name, ts, text, result) VALUES(?,?,?,?,?,?,?,?)",
+           (order_id, "sup", body.type, sup["id"], sup["name"], time.time(), text, res["result"]))
+    if res["ok"]:
+        db.event("ti-building-warehouse",
+                 f"{'נפתח מייל' if body.channel == 'mail' else 'נשלחה הודעה'} ל{sup['name']} · משלוח #{order_id}")
+    return {"ok": res["ok"], "send": res}
+
+
+@app.post("/api/orders/{order_id}/sup-seen")
+async def order_sup_seen(order_id: int, _: str = Depends(clerk_auth)):
+    _get_order(order_id)
+    db.update_order(order_id, sup_new=0)
+    return {"ok": True}
+
+
 class Text(BaseModel):
     text: str
+
+
+@app.post("/api/orders/{order_id}/customer-update")
+async def order_customer_update(order_id: int, body: Text, _: str = Depends(clerk_auth)):
+    """מעביר ללקוח עדכון (למשל ממה שהספק כתב). הבוט ממשיך לנהל את השיחה כרגיל."""
+    o = _get_order(order_id)
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "ההודעה ריקה")
+    res = await say(o["phone"], text, "sup_update", delay=False)
+    if res["ok"]:
+        db.update_order(order_id, sup_new=0)
+        db.event("ti-send", f"עדכון נשלח ללקוח · משלוח #{order_id}")
+    return {"ok": res["ok"], "send": res}
 
 
 @app.post("/api/convos/{phone}/take")
@@ -602,6 +716,44 @@ async def driver_add(body: DriverNew, _: str = Depends(clerk_auth)):
     if "-" not in phone:
         phone = f"{phone[:3]}-{phone[3:]}"
     db.run("INSERT INTO drivers(name, phone, active) VALUES(?,?,1)", (name, phone))
+    return {"ok": True}
+
+
+class SupplierNew(BaseModel):
+    name: str
+    phone: str
+    email: str = ""
+
+
+EMAIL_OK = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+@app.post("/api/suppliers")
+async def supplier_add(body: SupplierNew, _: str = Depends(clerk_auth)):
+    name, phone, email = body.name.strip(), body.phone.strip().replace(" ", ""), body.email.strip()
+    if not name:
+        raise HTTPException(422, "חסר שם")
+    if not re.fullmatch(r"0\d{1,2}-?\d{7}", phone):
+        raise HTTPException(422, "מספר טלפון לא תקין")
+    if email and not EMAIL_OK.match(email):
+        raise HTTPException(422, "כתובת מייל לא תקינה")
+    db.run("INSERT INTO suppliers(name, phone, email, active) VALUES(?,?,?,1)", (name, phone, email))
+    db.event("ti-building-warehouse", f"נוסף ספק מסירה: {name}")
+    return {"ok": True}
+
+
+@app.post("/api/suppliers/{sup_id}/active")
+async def supplier_active(sup_id: int, body: Val, _: str = Depends(clerk_auth)):
+    db.run("UPDATE suppliers SET active=? WHERE id=?", (int(body.value), sup_id))
+    return {"ok": True}
+
+
+@app.delete("/api/suppliers/{sup_id}")
+async def supplier_delete(sup_id: int, _: str = Depends(clerk_auth)):
+    busy = db.one("SELECT COUNT(*) n FROM orders WHERE status!='closed' AND supplier=?", (sup_id,))["n"]
+    if busy:
+        raise HTTPException(422, "יש לספק הזה משלוחים פתוחים. אפשר לסמן אותו כלא פעיל.")
+    db.run("DELETE FROM suppliers WHERE id=?", (sup_id,))
     return {"ok": True}
 
 
