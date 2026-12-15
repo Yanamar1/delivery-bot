@@ -344,7 +344,15 @@ async def form_info(token: str):
             "prices": {"regular": settings.PRICE_REGULAR, "oversize": settings.PRICE_OVERSIZE}}
 
 
-PHONE_RE = re.compile(r"^0\d{1,2}-?\d{7}$")
+IMG_EXT = (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif")
+
+
+def clean_phone(raw: str) -> str:
+    """מספר ישראלי בכל צורת כתיבה (052-646-7447, +972 52..., 0526467447) -> 052-6467447. לא תקין -> ""."""
+    n = normalize_phone(raw)
+    if not n.startswith("972") or len(n) not in (11, 12):
+        return ""
+    return fmt_phone(n) if len(n) == 12 else "0" + n[3] + "-" + n[4:]
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -372,7 +380,8 @@ async def form_submit(
         if not vals[k]:
             errors.append(k)
     for k in ("s_phone", "r_phone"):
-        if not PHONE_RE.match(vals[k].replace(" ", "")):
+        vals[k] = clean_phone(vals[k])
+        if not vals[k]:
             errors.append(k)
     if not EMAIL_RE.match(vals["email"]):
         errors.append("email")
@@ -383,10 +392,13 @@ async def form_submit(
     if pay not in PAY_NAMES:
         errors.append("pay")
     ext = Path(photo.filename or "").suffix.lower()
-    if (photo.content_type or "").split("/")[0] != "image" or ext not in (".jpg", ".jpeg", ".png", ".webp", ".heic"):
+    if ext not in IMG_EXT:   # יש טלפונים ששולחים קובץ בלי סיומת - לוקחים אותה מסוג הקובץ
+        ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/heic": ".heic",
+               "image/heif": ".heif", "image/gif": ".gif"}.get(photo.content_type or "", "")
+    if (photo.content_type or "image").split("/")[0] != "image" or ext not in IMG_EXT:
         errors.append("photo")
     data = await photo.read()
-    if not data or len(data) > 10 * 1024 * 1024:
+    if not data or len(data) > 25 * 1024 * 1024:
         errors.append("photo")
     if errors:
         return JSONResponse({"error": "יש שדות חסרים או לא תקינים", "fields": sorted(set(errors))}, status_code=422)

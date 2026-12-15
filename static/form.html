@@ -123,20 +123,30 @@ fetch('/api/form/'+token).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
   Object.entries(d.prefill||{}).forEach(([k,v])=>{const i=document.querySelector(`[name="${k}"]`);if(i&&v)i.value=v});
 }).catch(()=>{$('#main').innerHTML='<div class="done"><h2>הקישור לא תקין</h2><p>בקשו קישור חדש בוואטסאפ.</p></div>'});
 const REQ=['s_name','s_phone','s_street','s_house','s_city','r_name','r_phone','r_street','r_house','r_city','email'];
-const phoneOk=v=>/^0\d{1,2}-?\d{7}$/.test(v.replace(/\s/g,''));
+// מספר ישראלי בכל צורת כתיבה: 052-646-7447, 0526467447, +972 52 646 7447
+const phoneOk=v=>{const d=v.replace(/\D/g,'');return d.startsWith('972')?(d.length===11||d.length===12):(d.startsWith('0')&&(d.length===9||d.length===10))};
+const NAMES={s_name:'שם המוען',s_phone:'טלפון המוען',s_street:'רחוב המוען',s_house:'מספר בית של המוען',s_city:'עיר המוען',
+  r_name:'שם הנמען',r_phone:'טלפון הנמען',r_street:'רחוב הנמען',r_house:'מספר בית של הנמען',r_city:'עיר הנמען',email:'מייל',photo:'תמונה של המשלוח'};
+// מקטין את התמונה לפני השליחה: תמונות מהטלפון גדולות מאוד, ואייפון שומר לפעמים בפורמט שלא כל מקום מכיר
+async function shrink(f){try{
+  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(f)});
+  const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');
+  c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.85));return b&&b.size?new File([b],'photo.jpg',{type:'image/jpeg'}):f}catch(_){return f}}
 $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#err').textContent='';let bad=[];
   REQ.forEach(n=>{const i=document.querySelector(`[name="${n}"]`);const v=i.value.trim();
     const ok=v&&(!n.endsWith('_phone')||phoneOk(v))&&(n!=='email'||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v));if(!ok){i.classList.add('bad');bad.push(n)}});
   if(!$('#photo').files[0]){$('#photoBox').classList.add('bad');bad.push('photo')}
-  if(bad.length){$('#err').textContent='יש למלא את כל השדות המסומנים באדום';document.querySelector('.bad')?.scrollIntoView({behavior:'smooth',block:'center'});return}
-  const fd=new FormData($('#f'));Object.entries(choice).forEach(([k,v])=>fd.append(k,v));
+  if(bad.length){$('#err').textContent='צריך לתקן: '+bad.map(n=>NAMES[n]).join(', ');document.querySelector('.bad')?.scrollIntoView({behavior:'smooth',block:'center'});return}
   $('#go').disabled=true;$('#go').textContent='שולח...';
+  const fd=new FormData($('#f'));Object.entries(choice).forEach(([k,v])=>fd.append(k,v));
+  fd.set('photo',await shrink($('#photo').files[0]));
   try{const r=await fetch('/api/form/'+token,{method:'POST',body:fd});const d=await r.json();
     if(r.ok){showDone(d.order_id,d.price);return}
     if(r.status===409){showDone(d.order_id);return}
     (d.fields||[]).forEach(n=>{const i=document.querySelector(`[name="${n}"]`);if(i)i.classList.add('bad');if(n==='photo')$('#photoBox').classList.add('bad')});
-    $('#err').textContent=d.error||'משהו השתבש, נסו שוב';
-  }catch(_){$('#err').textContent='אין חיבור, נסו שוב'}
+    $('#err').textContent=d.fields&&d.fields.length?'צריך לתקן: '+d.fields.map(n=>NAMES[n]||n).join(', '):(d.error||'משהו השתבש, נסו שוב');
+  }catch(_){$('#err').textContent='השליחה לא הצליחה. בדקו את החיבור לאינטרנט ונסו שוב'}
   $('#go').disabled=false;$('#go').textContent='שליחת ההזמנה'});
 </script>
 </body>
