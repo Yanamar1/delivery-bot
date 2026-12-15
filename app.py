@@ -189,8 +189,8 @@ async def handle_incoming(phone: str, sender_name: str, text: str, wa_id: str = 
     db.add_message(phone, "in", text, wa_id)
     c = db.convo(phone)
 
-    # הפקידה מנהלת את השיחה - הבוט שותק
-    if c["mode"] == "human":
+    # הבוט כבוי מהמסך, או שהפקידה מנהלת את השיחה - הבוט שותק וההודעה מחכה לפקידה
+    if c["mode"] == "human" or db.kv_get("bot_off") == "1":
         db.update_convo(phone, needs_reply=1, waiting_since=c["waiting_since"] or time.time(), question=text[:300])
         return
 
@@ -410,7 +410,7 @@ async def state(_: str = Depends(clerk_auth)):
             "allowed": [fmt_phone(p) for p in sorted(settings.ALLOWED_NUMBERS)],
             "green_state": db.kv_get("green_state") or "unknown",
             "paused": gate.is_paused(), "paused_reason": db.kv_get("paused_reason") or "",
-            "blocked_today": blocked_today, "review_url": bool(settings.GOOGLE_REVIEW_URL),
+            "blocked_today": blocked_today, "bot_off": db.kv_get("bot_off") == "1", "review_url": bool(settings.GOOGLE_REVIEW_URL),
         },
         "orders": [_order_out(o, prof, sent) for o in orders],
         "convos": [{
@@ -629,6 +629,16 @@ async def sending_resume(_: str = Depends(clerk_auth)):
     db.kv_set("paused", "0")
     db.kv_set("paused_reason", "")
     db.event("ti-player-play", "השליחה חודשה")
+    return {"ok": True}
+
+
+@app.post("/api/bot/{onoff}")
+async def bot_switch(onoff: str, _: str = Depends(clerk_auth)):
+    if onoff not in ("on", "off"):
+        raise HTTPException(404)
+    db.kv_set("bot_off", "1" if onoff == "off" else "0")
+    db.event("ti-robot-off" if onoff == "off" else "ti-robot",
+             "הבוט כובה מהמסך - הודעות נכנסות מחכות לפקידה" if onoff == "off" else "הבוט הודלק מחדש")
     return {"ok": True}
 
 

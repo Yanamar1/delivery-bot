@@ -139,14 +139,17 @@ table.dt a{cursor:pointer;color:var(--n);text-decoration:underline}
 .tg-s{background:var(--sb);color:var(--sd)}.tg-r{background:var(--rb);color:var(--rd)}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--nd);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
-.sysline{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ws,.wr{padding:2px 8px;border-radius:999px}.alert a{cursor:pointer;text-decoration:underline;margin-right:6px}#paused{background:#FDECEA;color:#8B1A10}
+.sysline{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ws,.wr{padding:2px 8px;border-radius:999px}.alert a{cursor:pointer;text-decoration:underline;margin-right:6px}#paused,#botoff{background:#FDECEA;color:#8B1A10}
+.botbtn{border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.botbtn.off{background:#C0392B;color:#fff}.botbtn.on{background:#1E8449;color:#fff}
 </style>
 </head>
 <body>
 <div class="top">
   <div class="brand"><img src="/static/logo.png" alt="עולם המשלוחים"><span class="title">מסך פקידה</span></div>
-  <div class="tools"><span class="sysline" id="sysline"></span><span class="bell"><i class="ti ti-bell"></i><b id="bellN">0</b></span></div>
+  <div class="tools"><span class="sysline" id="sysline"></span><button class="botbtn" id="botbtn" onclick="botSwitch()"></button><span class="bell"><i class="ti ti-bell"></i><b id="bellN">0</b></span></div>
 </div>
+<div class="alert" id="botoff" style="display:none"><i class="ti ti-robot-off"></i> הבוט כבוי: הוא לא עונה לאף אחד. כל הודעה נכנסת מחכה לך בתור "מחכים לתשובה". <a onclick="botSwitch()">הדלקת הבוט</a></div>
 <div class="alert" id="paused" style="display:none"></div>
 <div class="alert" id="alert" style="display:none"></div>
 <div class="wrap">
@@ -211,6 +214,9 @@ function renderChrome(){
   const sy=S.sys;
   const gs={authorized:'וואטסאפ מחובר',notAuthorized:'וואטסאפ לא מחובר',yellowCard:'אזהרה מוואטסאפ!',blocked:'המספר חסום!',not_configured:'גרין לא מוגדר',unreachable:'אין קשר לגרין',unknown:'בודק חיבור...',starting:'מתחבר...',sleepMode:'הטלפון במצב שינה'}[sy.green_state]||sy.green_state;
   $('sysline').innerHTML=`<span class="tag t-amb">מצב בדיקה · הבוט מדבר רק עם ${esc(sy.allowed.join(', ')||'אף אחד')}</span>${sy.dry_run?' <span class="tag t-red">יבש: שום הודעה לא נשלחת</span>':''} <span class="tag ${sy.green_state==='authorized'?'t-grn':'t-red'}">${esc(gs)}</span>`;
+  $('botbtn').className='botbtn '+(sy.bot_off?'on':'off');
+  $('botbtn').innerHTML=sy.bot_off?'<i class="ti ti-robot"></i> הדלקת הבוט':'<i class="ti ti-robot-off"></i> כיבוי הבוט';
+  $('botoff').style.display=sy.bot_off?'flex':'none';
   $('paused').style.display=sy.paused?'flex':'none';
   $('paused').innerHTML=sy.paused?`<i class="ti ti-alert-octagon"></i> השליחה לוואטסאפ עצורה: ${esc(sy.paused_reason)} <a onclick="resume()">חידוש שליחה</a>`:'';
   const waiting=S.convos.filter(c=>c.needs_reply&&nowMs()-c.since>5*min);
@@ -390,6 +396,9 @@ function addDrv(){const n=$('dName').value.trim(),p=$('dPhone').value.trim();
 function actDrv(id,v){act(()=>api(`/api/drivers/${id}/active`,'POST',{value:v}))}
 function delDrv(id){const x=drv(id);if(!confirm(`להסיר את ${x.name}?`))return;act(()=>api(`/api/drivers/${id}`,'DELETE'))}
 function resume(){act(()=>api('/api/sending/resume'))}
+function botSwitch(){
+  if(!S.sys.bot_off&&!confirm('לכבות את הבוט? הוא יפסיק לענות ללקוחות, וכל הודעה תחכה לך במסך.'))return;
+  act(()=>api('/api/bot/'+(S.sys.bot_off?'on':'off')))}
 
 load(true);setInterval(()=>load(false),4000);
 </script>
