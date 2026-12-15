@@ -209,7 +209,7 @@ const VIEWS=[
  {k:'closed',ic:'ti-circle-check',name:'הושלמו',f:o=>o.status==='closed'||o.status==='delivered'},
  {sep:1},{k:'drivers',ic:'ti-steering-wheel',name:'נהגים'},{k:'sups',ic:'ti-building-warehouse',name:'ספקי מסירה'},
 ];
-const viewCount=v=>v.k==='q'?S.convos.filter(c=>c.needs_reply||c.mode==='human'||c.unhappy).length:v.k==='drivers'?S.drivers.filter(x=>x.active).length:v.k==='sups'?(S.suppliers||[]).filter(x=>x.active).length:S.orders.filter(v.f).length;
+const viewCount=v=>v.k==='q'?S.convos.filter(c=>c.needs_reply||c.mode==='human'||c.unhappy||c.pkg_check).length:v.k==='drivers'?S.drivers.filter(x=>x.active).length:v.k==='sups'?(S.suppliers||[]).filter(x=>x.active).length:S.orders.filter(v.f).length;
 
 function payTag(o){
   if(o.pay==='cash')return o.cashOk?'<span class="tag t-grn">מזומן אושר</span>':`<span class="tag t-amb">מזומן · גבייה מה${o.payer}</span>`;
@@ -228,7 +228,7 @@ function renderChrome(){
   const waiting=S.convos.filter(c=>c.needs_reply&&nowMs()-c.since>5*min);
   $('alert').style.display=waiting.length?'flex':'none';
   $('alert').innerHTML=waiting.map(c=>`<i class="ti ti-alert-triangle"></i> ${esc(c.name)} מחכה לתשובה ${ago(c.since).replace('לפני ','')} <a onclick="goQ('${c.phone}')">לטיפול</a>`).join(' · ');
-  $('bellN').textContent=S.convos.filter(c=>c.needs_reply).length+S.orders.filter(o=>o.status==='new').length;
+  $('bellN').textContent=S.convos.filter(c=>c.needs_reply||c.pkg_check).length+S.orders.filter(o=>o.status==='new').length;
   $('nav').innerHTML=VIEWS.map(v=>v.sep?'<hr>':`<div class="${v.k===view?'on':''}" onclick="go('${v.k}')"><span><i class="ti ${v.ic}"></i>${v.name}</span>${v.k==='home'?'':`<span class="c">${viewCount(v)}</span>`}</div>`).join('')}
 
 function render(){
@@ -340,10 +340,10 @@ function driverCard(o){
 function openCompose(id,type,role){const o=ord(id);compose={id,type,role,text:msgText(o,type,role)};render()}
 
 function renderQ(){
-  const items=S.convos.filter(c=>c.needs_reply||c.mode==='human'||c.unhappy).sort((a,b)=>(b.needs_reply-a.needs_reply)||(a.since-b.since));
+  const items=S.convos.filter(c=>c.needs_reply||c.mode==='human'||c.unhappy||c.pkg_check).sort((a,b)=>(b.pkg_check-a.pkg_check)||(b.needs_reply-a.needs_reply)||(a.since-b.since));
   if(!items.find(c=>c.phone===selPhone))selPhone=items[0]?.phone??null;
   $('list').innerHTML='<h3>פניות לקוחות</h3>'+(items.length?items.map(c=>`<div class="item ${c.phone===selPhone?'sel':''}" onclick="selPhone='${c.phone}';render()">
-    <div class="r1"><span>${esc(c.name)}</span>${c.needs_reply?'<span class="tag t-red">מחכה לתשובה</span>':c.mode==='human'?'<span class="tag t-amb">אצלך</span>':''}</div>
+    <div class="r1"><span>${esc(c.name)}</span>${c.pkg_check?'<span class="tag t-amb">רוצה משלוח?</span>':c.needs_reply?'<span class="tag t-red">מחכה לתשובה</span>':c.mode==='human'?'<span class="tag t-amb">אצלך</span>':''}</div>
     <div class="r2">${esc(c.question||c.note||'')}</div>
     <div style="margin-top:6px;display:flex;gap:6px">${c.unhappy?'<span class="tag t-red">לא מרוצה</span>':''}${c.needs_reply?`<span class="tag t-blu">${ago(c.since)}</span>`:''}</div></div>`).join(''):'<div class="empty">אין פניות שמחכות לך 👌</div>');
   const c=conv(selPhone);
@@ -352,7 +352,11 @@ function renderQ(){
   $('detail').innerHTML=`<div class="dh"><div><h2>${esc(c.name)}</h2><div class="sub">וואטסאפ ${esc(c.phone_fmt)}${c.needs_reply?' · מחכה '+ago(c.since).replace('לפני ',''):''}</div></div></div>
   <div class="grid">
     ${c.unhappy?`<div class="card" style="grid-column:1/-1;border:2px solid var(--red)"><h4><i class="ti ti-mood-sad"></i>לקוח לא מרוצה</h4><div>${esc(c.note)}</div><div class="step"><button onclick="unhappyDone('${c.phone}')">טופל</button></div></div>`:''}
-    ${c.question?`<div class="card" style="grid-column:1/-1"><h4><i class="ti ti-message-question"></i>מה הלקוח רוצה</h4><div>${esc(c.question)}</div></div>`:''}
+    ${c.pkg_check?`<div class="card" style="grid-column:1/-1;border:2px solid var(--amb)"><h4><i class="ti ti-help"></i>האם הפונה רוצה משלוח?</h4>
+      <div>הבוט לא בטוח שההודעה קשורה למשלוחים, ולכן עוד לא ענה. ${c.pkg_reason?'<br><small style="color:var(--mut)">'+esc(c.pkg_reason)+'</small>':''}</div>
+      <div style="white-space:pre-wrap;background:var(--lb);border-radius:8px;padding:8px 10px;margin-top:8px">${esc(c.question)}</div>
+      <div class="step"><button class="pri" onclick="pkgAns('${c.phone}','yes')"><i class="ti ti-package"></i> כן, משלוח · שהבוט יענה</button><button onclick="pkgAns('${c.phone}','no')"><i class="ti ti-x"></i> לא קשור · אענה בעצמי בוואטסאפ</button></div></div>`:''}
+    ${c.question&&!c.pkg_check?`<div class="card" style="grid-column:1/-1"><h4><i class="ti ti-message-question"></i>מה הלקוח רוצה</h4><div>${esc(c.question)}</div></div>`:''}
     ${orders.length?`<div class="card" style="grid-column:1/-1"><h4><i class="ti ti-package"></i>המשלוחים שלו</h4>${orders.map(o=>`<div class="f"><span class="v">#${o.id} · ${esc(o.s.city)} ← ${esc(o.r.city)}</span>${stTag(o)}<button onclick="goOrder(${o.id})">לפנייה</button></div>`).join('')}</div>`:''}
     ${chatCard(c.phone,'שיחת וואטסאפ')}
   </div>`;
@@ -374,6 +378,7 @@ function renderHome(){
   ];
   const todo=[];
   qs.sort((a,b)=>a.since-b.since).forEach(c=>todo.push(['d-red','ti-message-circle',`${c.name} מחכה לתשובה`,`${ago(c.since)} · ${c.question}`,`goQ('${c.phone}')`,'לענות']));
+  S.convos.filter(c=>c.pkg_check).forEach(c=>todo.push(['d-amb','ti-help',`האם ${c.name} רוצה משלוח?`,c.question,`goQ('${c.phone}')`,'להחליט']));
   S.convos.filter(c=>c.unhappy&&!c.needs_reply).forEach(c=>todo.push(['d-red','ti-mood-sad',`${c.name} לא מרוצה`,c.note,`goQ('${c.phone}')`,'לטפל']));
   nw.slice().sort((a,b)=>a.t-b.t).forEach(o=>todo.push(['d-blu','ti-external-link',`לפתוח בבלדר את פנייה #${o.id}`,`${o.s.name} · ${o.s.city} ← ${o.r.city} · ${ago(o.t)}`,`goOrder(${o.id})`,'לפתוח']));
   S.orders.filter(o=>o.sup_new).forEach(o=>todo.push(['d-red','ti-message-reply',`עדכון חדש מ${sup(o.sup)?.name||'הספק'} על משלוח #${o.id}`,'לקרוא ולהעביר ללקוח',`goOrder(${o.id})`,'לקרוא']));
@@ -445,6 +450,7 @@ function sendDrv(id){const t=$('drvMsg').value.trim();if(!t){toast('ההודעה
 function take(p){act(()=>api(`/api/convos/${p}/take`)).then(()=>$('msg')?.focus())}
 function release(p){act(()=>api(`/api/convos/${p}/release`))}
 function sendClerk(p){const t=$('msg').value.trim();if(!t)return;act(()=>api(`/api/convos/${p}/send`,'POST',{text:t})).then(()=>$('msg')?.focus())}
+function pkgAns(p,a){if(a==='no'&&!confirm('ההודעה תימחק מהמסך והבוט לא יענה. את עונה בעצמך בוואטסאפ. להמשיך?'))return;act(()=>api(`/api/convos/${p}/pkg/${a}`))}
 function unhappyDone(p){act(()=>api(`/api/convos/${p}/unhappy-done`))}
 function addDrv(){const n=$('dName').value.trim(),p=$('dPhone').value.trim();
   if(!n){$('dErr').textContent='הקלידי שם';return}if(!/^05\d-?\d{7}$/.test(p.replace(/\s/g,''))){$('dErr').textContent='מספר נייד לא תקין (למשל 050-1234567)';return}

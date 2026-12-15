@@ -215,8 +215,55 @@ async def handle_incoming(phone: str, sender_name: str, text: str, wa_id: str = 
         db.event("ti-building-warehouse", f"עדכון מ{sup['name']}" + (f" על משלוח #{oid}" if oid else "") + f": {text[:80]}")
         return
 
+    c = db.convo(phone)
+    if not in_package_convo(phone, c):
+        if c["pkg_check"]:
+            # כבר מחכה להחלטה של הפקידה - שומרים ומחכים, בלי לענות
+            db.upsert_customer(phone, sender_name)
+            db.add_message(phone, "in", text, wa_id)
+            db.update_convo(phone, question=((c["question"] or "") + "\n" + text)[-300:])
+            return
+        r = await asyncio.to_thread(brain.relevance, db.history(phone), text)
+        if r["verdict"] == "unrelated":
+            # לא קשור למשלוחים: הבוט לא עונה ולא שומר את התוכן. הבעלים עונה בוואטסאפ בעצמו
+            db.run("INSERT INTO sends(ts, phone, kind, result, detail) VALUES(?,?,?,?,?)",
+                   (time.time(), phone, "incoming", "unrelated", ""))
+            return
+        if r["verdict"] == "unsure":
+            db.upsert_customer(phone, sender_name)
+            db.add_message(phone, "in", text, wa_id)
+            db.update_convo(phone, pkg_check=1, pkg_since=time.time(), pkg_reason=r["reason"][:200],
+                            question=text[:300], waiting_since=time.time())
+            db.event("ti-help", f"לא ברור אם {customer_name(phone)} רוצה משלוח · מחכה להחלטה שלך")
+            return
+
     db.upsert_customer(phone, sender_name)
     db.add_message(phone, "in", text, wa_id)
+    await respond(phone, text)
+
+
+PKG_WINDOW = 24 * 3600
+
+
+def in_package_convo(phone: str, c: Dict[str, Any]) -> bool:
+    """האם האדם הזה כבר בשיחה על משלוח, ואז אין צורך לסנן."""
+    now = time.time()
+    if c["mode"] == "human" or c["awaiting_feedback"] or c["needs_reply"] or c["unhappy"]:
+        return True
+    if c["pkg_ok"] and now - c["pkg_ok"] < PKG_WINDOW:
+        return True
+    if db.one("SELECT id FROM orders WHERE phone=? AND (status!='closed' OR closed_at>?) LIMIT 1",
+              (phone, now - 2 * 86400)):
+        return True
+    if db.one("SELECT id FROM messages WHERE phone=? AND who IN ('bot','clerk') AND ts>? LIMIT 1",
+              (phone, now - PKG_WINDOW)):
+        return True
+    return bool(db.one("SELECT token FROM form_tokens WHERE phone=? AND created_at>? LIMIT 1",
+                       (phone, now - PKG_WINDOW)))
+
+
+async def respond(phone: str, text: str) -> None:
+    """הטיפול הרגיל בהודעה של לקוח משלוחים (ההודעה כבר שמורה בהיסטוריה)."""
     c = db.convo(phone)
 
     # הבוט כבוי מהמסך, או שהפקידה מנהלת את השיחה - הבוט שותק וההודעה מחכה לפקידה
@@ -421,7 +468,7 @@ async def state(_: str = Depends(clerk_auth)):
                 {"t": m["ts"] * 1000, "role": m["role"], "type": m["type"], "to": m["driver_name"], "result": m["result"],
                  "text": m["text"] if m["type"] == "reply" else ""})
 
-    convos = db.q("SELECT * FROM convos WHERE needs_reply=1 OR mode='human' OR unhappy=1")
+    convos = db.q("SELECT * FROM convos WHERE needs_reply=1 OR mode='human' OR unhappy=1 OR pkg_check=1")
     chat_phones = set(phones) | {c["phone"] for c in convos}
     chats = {p: [[m["who"], m["text"], m["ts"] * 1000] for m in db.history(p, 40)] for p in chat_phones}
     names = {p: customer_name(p) for p in chat_phones}
@@ -449,6 +496,8 @@ async def state(_: str = Depends(clerk_auth)):
             "phone": c["phone"], "phone_fmt": fmt_phone(c["phone"]), "name": names.get(c["phone"]),
             "mode": c["mode"], "needs_reply": bool(c["needs_reply"]), "since": (c["waiting_since"] or 0) * 1000,
             "question": c["question"] or "", "unhappy": bool(c["unhappy"]), "note": c["unhappy_note"] or "",
+            "pkg_check": bool(c["pkg_check"]), "pkg_reason": c["pkg_reason"] or "",
+            "pkg_since": (c["pkg_since"] or 0) * 1000,
         } for c in convos],
         "chats": chats, "names": names,
         "drivers": db.q("SELECT * FROM drivers ORDER BY id"),
@@ -694,6 +743,31 @@ async def convo_send(phone: str, body: Text, _: str = Depends(clerk_auth)):
                    (p, time.time(), time.time() - c["waiting_since"]))
         db.update_convo(p, needs_reply=0, waiting_since=None)
     return {"ok": res["ok"], "send": res}
+
+
+@app.post("/api/convos/{phone}/pkg/{answer}")
+async def convo_pkg(phone: str, answer: str, background: BackgroundTasks, _: str = Depends(clerk_auth)):
+    """הפקידה מחליטה אם הודעה לא ברורה קשורה למשלוחים."""
+    p = normalize_phone(phone)
+    c = db.convo(p)
+    if answer not in ("yes", "no"):
+        raise HTTPException(404)
+    if not c["pkg_check"]:
+        return {"ok": True}
+    if answer == "yes":
+        db.update_convo(p, pkg_check=0, pkg_reason=None, pkg_ok=time.time(), question=None, waiting_since=None)
+        last = db.one("SELECT text FROM messages WHERE phone=? AND who='in' ORDER BY id DESC LIMIT 1", (p,))
+        db.event("ti-package", f"{customer_name(p)} סומן כלקוח משלוחים · הבוט עונה לו")
+        if last:
+            background.add_task(respond, p, last["text"])
+    else:
+        # לא קשור: מוחקים את מה שנשמר מההודעות האלה, והבעלים עונה בוואטסאפ בעצמו
+        db.run("DELETE FROM messages WHERE phone=? AND who='in' AND ts>=?", (p, (c["pkg_since"] or 0) - 1))
+        db.update_convo(p, pkg_check=0, pkg_reason=None, question=None, waiting_since=None)
+        if not db.one("SELECT id FROM orders WHERE phone=? LIMIT 1", (p,)) and \
+                not db.one("SELECT id FROM messages WHERE phone=? LIMIT 1", (p,)):
+            db.run("DELETE FROM customers WHERE phone=?", (p,))
+    return {"ok": True}
 
 
 @app.post("/api/convos/{phone}/unhappy-done")

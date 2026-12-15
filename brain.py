@@ -64,6 +64,29 @@ FEEDBACK_SCHEMA = {
 }
 
 
+RELEVANCE_SYSTEM = f"""הוואטסאפ הזה הוא המספר הפרטי של בעל חברת המשלוחים "{settings.BUSINESS_NAME}".
+כותבים אליו גם לקוחות שרוצים משלוח, וגם חברים, משפחה, ספקים ואנשים אחרים בעניינים שלא קשורים למשלוחים.
+הבוט עונה רק לפניות שקשורות למשלוחים. כל שאר ההודעות הבעלים עונה בעצמו, והבוט לא נוגע בהן.
+
+קראי את ההודעה (ואת ההודעות הקודמות של אותו אדם, אם יש) והחליטי:
+- "package": ההודעה קשורה למשלוח, גם אם לא כתוב במפורש "אני רוצה להזמין משלוח". למשל: לשלוח/להעביר/לאסוף חבילה, קרטון, מעטפה, מסמכים, ציוד או רהיטים ממקום למקום; כמה עולה להעביר משהו לעיר אחרת; שאלה על משלוח קיים, שליח, מספר מעקב, איסוף או מסירה; "ראיתי את המודעה שלכם"; "אתם עושים משלוחים ל...".
+- "unrelated": ברור שההודעה לא קשורה למשלוחים: שיחה אישית, משפחה, חברים, תיאום פגישה, בדיחות, פרסומות, ספאם, עניינים עסקיים אחרים, תמונה או קובץ בלי הקשר למשלוח.
+- "unsure": אי אפשר לדעת. למשל ברכה בלבד ("היי", "שלום, אפשר שאלה?"), בקשה לחזור אליו בלי לפרט, או הודעה עמומה שאולי קשורה למשלוח ואולי לא.
+
+כשההודעה מרמזת על משלוח – "package". כשהיא בבירור לא – "unrelated". רק כשבאמת אי אפשר לדעת – "unsure".
+reason: משפט קצר בעברית שמסביר את ההחלטה (בשביל הפקידה)."""
+
+RELEVANCE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "verdict": {"type": "string", "enum": ["package", "unrelated", "unsure"]},
+        "reason": {"type": "string"},
+    },
+    "required": ["verdict", "reason"],
+    "additionalProperties": False,
+}
+
+
 def _call(system: str, messages: List[Dict[str, Any]], schema: Dict[str, Any]) -> Dict[str, Any]:
     response = client.beta.messages.create(
         model=settings.LLM_MODEL,
@@ -119,6 +142,18 @@ def decide(history: List[Dict[str, Any]], text: str, context: str) -> Dict[str, 
     except Exception as e:
         logger.error("decide failed: %s", e)
         return dict(SAFE_FALLBACK)
+
+
+def relevance(history: List[Dict[str, Any]], text: str) -> Dict[str, Any]:
+    """האם ההודעה קשורה למשלוחים. כשיש תקלה - "unsure", כדי שהפקידה תחליט ולא הבוט."""
+    try:
+        out = _call(RELEVANCE_SYSTEM, _as_messages(history, text), RELEVANCE_SCHEMA)
+        if out.get("verdict") not in ("package", "unrelated", "unsure"):
+            return {"verdict": "unsure", "reason": ""}
+        return out
+    except Exception as e:
+        logger.error("relevance failed: %s", e)
+        return {"verdict": "unsure", "reason": "הבוט לא הצליח לקרוא את ההודעה"}
 
 
 def feedback(text: str) -> Dict[str, Any]:

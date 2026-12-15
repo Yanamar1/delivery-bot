@@ -46,7 +46,8 @@ CREATE INDEX IF NOT EXISTS idx_messages_phone ON messages(phone, id);
 CREATE TABLE IF NOT EXISTS convos(
   phone TEXT PRIMARY KEY, mode TEXT DEFAULT 'bot',
   needs_reply INTEGER DEFAULT 0, waiting_since REAL, question TEXT,
-  awaiting_feedback INTEGER, unhappy INTEGER DEFAULT 0, unhappy_note TEXT
+  awaiting_feedback INTEGER, unhappy INTEGER DEFAULT 0, unhappy_note TEXT,
+  pkg_check INTEGER DEFAULT 0, pkg_since REAL, pkg_reason TEXT, pkg_ok REAL
 );
 CREATE TABLE IF NOT EXISTS drivers(
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, active INTEGER DEFAULT 1
@@ -98,6 +99,11 @@ def init() -> None:
         for col, typ in (("supplier", "INTEGER"), ("sup_new", "INTEGER DEFAULT 0")):
             if col not in cols:
                 c.execute(f"ALTER TABLE orders ADD COLUMN {col} {typ}")
+        cols = {r[1] for r in c.execute("PRAGMA table_info(convos)").fetchall()}
+        for col, typ in (("pkg_check", "INTEGER DEFAULT 0"), ("pkg_since", "REAL"), ("pkg_reason", "TEXT"),
+                         ("pkg_ok", "REAL")):
+            if col not in cols:
+                c.execute(f"ALTER TABLE convos ADD COLUMN {col} {typ}")
         # מספרי פניות מתחילים מ-1001
         if c.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0 and \
                 c.execute("SELECT seq FROM sqlite_sequence WHERE name='orders'").fetchone() is None:
