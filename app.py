@@ -301,9 +301,19 @@ async def _greet(phone: str, name: str, text: str, wa_id: str) -> None:
     if c["mode"] == "human" or db.kv_get("bot_off") == "1":
         return
     if c["pkg_check"]:
-        db.add_message(phone, "in", text, wa_id)
-        db.update_convo(phone, question=((c["question"] or "") + "\n" + text)[-300:])
-        return
+        since = (c["pkg_since"] or 0) - 1
+        rows = db.q("SELECT text FROM messages WHERE phone=? AND who='in' AND ts>=?", (phone, since))
+        if not all(is_greeting(r["text"]) for r in rows):
+            # יש כבר שאלה אמיתית שמחכה לפקידה - שומרים ומחכים לה
+            db.add_message(phone, "in", text, wa_id)
+            db.update_convo(phone, question=((c["question"] or "") + "\n" + text)[-300:])
+            return
+        # השאלה לפקידה נפתחה רק בגלל ברכות - סוגרים אותה ועונים בברכה
+        db.run("DELETE FROM messages WHERE phone=? AND who='in' AND ts>=?", (phone, since))
+        db.update_convo(phone, pkg_check=0, pkg_since=None, pkg_reason=None, question=None, waiting_since=None)
+        if not db.one("SELECT id FROM orders WHERE phone=? LIMIT 1", (phone,)) and \
+                not db.one("SELECT id FROM messages WHERE phone=? LIMIT 1", (phone,)):
+            db.run("DELETE FROM customers WHERE phone=?", (phone,))
     # עוד לא ידוע אם זה לקוח - עונים בברכה בלי לשמור את תוכן השיחה
     res = await gate.send(phone, brain.GREETING, "greet")
     if res["ok"]:
