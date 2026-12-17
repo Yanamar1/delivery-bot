@@ -254,7 +254,7 @@ function cpAll(id){const o=ord(id);navigator.clipboard?.writeText([o.s.name,o.s.
 function chatCard(phone,title){
   const c=conv(phone),human=c&&c.mode==='human',msgs=S.chats[phone]||[];
   return `<div class="card" style="grid-column:1/-1"><h4><i class="ti ti-brand-whatsapp"></i>${esc(title)}</h4>
-    ${human?`<div class="handoff"><span><i class="ti ti-hand-stop"></i> את מנהלת את השיחה · הבוט לא עונה ללקוח הזה</span><button onclick="release('${phone}')">החזרה לבוט</button></div>`
+    ${human?`<div class="handoff"><span><i class="ti ti-hand-stop"></i> ${c.by_phone?'ענו ללקוח מהוואטסאפ · הבוט שותק עד שתחזירי אותו':'את מנהלת את השיחה · הבוט לא עונה ללקוח הזה'}</span><button onclick="release('${phone}')">החזרה לבוט</button></div>`
       :`<div class="handoff bot"><span><i class="ti ti-robot"></i> הבוט מנהל את השיחה</span><button class="${c&&c.needs_reply?'pri':''}" onclick="take('${phone}')">אני לוקחת את השיחה</button></div>`}
     <div class="chat" id="chat">${msgs.length?msgs.map(([w,t,ts])=>`<div class="m ${w==='in'?'in':w==='clerk'?'me':'bot'}">${esc(t).replace(/\n/g,'<br>')}<small>${w==='in'?esc(S.names[phone]||''):w==='bot'?'בוט':'נציגה'} · ${hhmm(ts)}</small></div>`).join(''):'<div class="empty">אין עדיין הודעות</div>'}</div>
     ${human?`<div class="reply"><input id="msg" placeholder="כתבי תשובה ללקוח" onkeydown="if(event.key==='Enter')sendClerk('${phone}')"><button class="dark" onclick="sendClerk('${phone}')">שליחה</button></div>`:''}</div>`}

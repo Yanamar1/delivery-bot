@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS convos(
   phone TEXT PRIMARY KEY, mode TEXT DEFAULT 'bot',
   needs_reply INTEGER DEFAULT 0, waiting_since REAL, question TEXT,
   awaiting_feedback INTEGER, unhappy INTEGER DEFAULT 0, unhappy_note TEXT,
-  pkg_check INTEGER DEFAULT 0, pkg_since REAL, pkg_reason TEXT, pkg_ok REAL
+  pkg_check INTEGER DEFAULT 0, pkg_since REAL, pkg_reason TEXT, pkg_ok REAL,
+  by_phone REAL, greeted REAL
 );
 CREATE TABLE IF NOT EXISTS drivers(
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, active INTEGER DEFAULT 1
@@ -101,7 +102,7 @@ def init() -> None:
                 c.execute(f"ALTER TABLE orders ADD COLUMN {col} {typ}")
         cols = {r[1] for r in c.execute("PRAGMA table_info(convos)").fetchall()}
         for col, typ in (("pkg_check", "INTEGER DEFAULT 0"), ("pkg_since", "REAL"), ("pkg_reason", "TEXT"),
-                         ("pkg_ok", "REAL")):
+                         ("pkg_ok", "REAL"), ("by_phone", "REAL"), ("greeted", "REAL")):
             if col not in cols:
                 c.execute(f"ALTER TABLE convos ADD COLUMN {col} {typ}")
         # מספרי פניות מתחילים מ-1001

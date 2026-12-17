@@ -151,9 +151,13 @@ async def webhook(request: Request, background: BackgroundTasks):
     sender = data.get("senderData", {})
     chat_id = sender.get("chatId", "")
     if tw == "outgoingMessageReceived":
-        # הודעה שבעל המספר כתב מהטלפון. מטפלים רק בצ'אט "הודעה לעצמי" (לבדיקות),
-        # וכל השאר - בלי לשמור ובלי לרשום כלום
+        # הודעה שנכתבה מהטלפון עצמו. בצ'אט "הודעה לעצמי" (בדיקות) היא נחשבת הודעה של לקוח.
+        # בכל צ'אט אחר זה אומר שבן אדם עונה ללקוח מהוואטסאפ - הבוט שותק בשיחה הזו
         if not settings.SELF_CHAT_NUMBER or chat_id != f"{settings.SELF_CHAT_NUMBER}@c.us":
+            if chat_id.endswith("@c.us") and data.get("idMessage", "") not in gate.SENT_IDS:
+                p = normalize_phone(chat_id.replace("@c.us", ""))
+                if gate.is_allowed(p):
+                    background.add_task(owner_wrote, p, _msg_text(data.get("messageData", {})) or "")
             return {"ok": True, "skipped": "outgoing"}
     elif tw != "incomingMessageReceived":
         return {"ok": True, "skipped": tw}
@@ -178,21 +182,132 @@ async def webhook(request: Request, background: BackgroundTasks):
     _seen[wa_id] = now
 
     md = data.get("messageData", {})
-    mtype = md.get("typeMessage")
-    if mtype == "textMessage":
-        text = md.get("textMessageData", {}).get("textMessage", "")
-    elif mtype == "extendedTextMessage":
-        text = md.get("extendedTextMessageData", {}).get("text", "")
-    elif mtype in ("imageMessage", "videoMessage", "documentMessage", "audioMessage"):
-        cap = md.get("fileMessageData", {}).get("caption", "")
-        text = f"[הלקוח שלח קובץ{': ' + cap if cap else ''}]"
-    else:
-        return {"ok": True, "skipped": mtype}
+    text = _msg_text(md)
+    if text is None:
+        return {"ok": True, "skipped": md.get("typeMessage")}
     if not text.strip():
         return {"ok": True, "skipped": "empty"}
 
     background.add_task(handle_incoming, phone, sender.get("senderName", ""), text.strip(), wa_id)
     return {"ok": True}
+
+
+def _msg_text(md: Dict[str, Any]) -> Optional[str]:
+    mtype = md.get("typeMessage")
+    if mtype == "textMessage":
+        return md.get("textMessageData", {}).get("textMessage", "")
+    if mtype == "extendedTextMessage":
+        return md.get("extendedTextMessageData", {}).get("text", "")
+    if mtype in ("imageMessage", "videoMessage", "documentMessage", "audioMessage"):
+        cap = md.get("fileMessageData", {}).get("caption", "")
+        return f"[נשלח קובץ{': ' + cap if cap else ''}]"
+    return None
+
+
+def _is_customer(phone: str) -> bool:
+    return db.one("SELECT phone FROM customers WHERE phone=?", (phone,)) is not None
+
+
+async def owner_wrote(phone: str, text: str) -> None:
+    """מישהו ענה מהטלפון עצמו. הבוט שותק בשיחה הזו עד שהפקידה מחזירה אותה לבוט מהמסך.
+    את תוכן ההודעה שומרים רק אם זה לקוח משלוחים, כדי שהפקידה תראה את השיחה."""
+    p = _pending.pop(phone, None)
+    if p:
+        p["task"].cancel()
+    c = db.convo(phone)
+    db.update_convo(phone, mode="human", by_phone=time.time(), needs_reply=0, waiting_since=None, pkg_check=0)
+    if _is_customer(phone):
+        if text:
+            db.add_message(phone, "clerk", text)
+        if not c["by_phone"] or c["mode"] != "human":
+            db.event("ti-hand-stop", f"ענו ל{customer_name(phone)} מהוואטסאפ · הבוט שותק עד שתחזירי אותו")
+
+
+# ---------------------------------------------------------------- greetings
+
+GREET_WAIT = 15
+GREET_CORE = [
+    "היי", "הי", "הלו", "הלוו", "שלום", "שלומות", "שלום רב", "אהלן", "אהלן וסהלן", "אהלנים", "יו",
+    "מה קורה", "מה נשמע", "מה המצב", "מה העניינים", "מה שלומך", "מה שלומכם", "מה איתך", "מה הולך",
+    "בוקר טוב", "ערב טוב", "צהריים טובים", "צהרים טובים", "שבוע טוב", "שבת שלום", "חג שמח",
+    "hi", "hey", "hello", "yo",
+]
+GREET_EXTRA = ["אחי", "אח שלי", "אחותי", "מותק", "גבר", "נשמה", "חביבי", "מלך", "כפרה", "יא", "וואלה", "רבה", "לך", "לכם"]
+
+
+def _norm(t: str) -> str:
+    t = re.sub(r"[^\w\s]", " ", t.lower())
+    t = re.sub(r"(.)\1+", r"\1", t)          # הייייי -> הי
+    return " ".join(t.split())
+
+
+_CORE = sorted({_norm(w) for w in GREET_CORE}, key=len, reverse=True)
+_EXTRA = sorted({_norm(w) for w in GREET_EXTRA}, key=len, reverse=True)
+
+
+def is_greeting(text: str) -> bool:
+    """ההודעה היא רק ברכה (היי / שלום / מה קורה אחי...) בלי שום תוכן נוסף."""
+    rest, core = _norm(text), False
+    if not rest or len(rest) > 40:
+        return False
+    while rest:
+        for w in _CORE + _EXTRA:
+            if rest == w or rest.startswith(w + " "):
+                core = core or w in _CORE
+                rest = rest[len(w):].strip()
+                break
+        else:
+            return False
+    return core
+
+
+def _talked_recently(phone: str) -> bool:
+    """הבוט או הפקידה כתבו לו בשעתיים האחרונות - אז "היי" הוא חלק מהשיחה ולא פתיחה."""
+    return db.one("SELECT id FROM messages WHERE phone=? AND who IN ('bot','clerk') AND ts>? LIMIT 1",
+                  (phone, time.time() - 7200)) is not None
+
+
+_pending: Dict[str, Dict[str, Any]] = {}
+
+
+def _wait_for_more(phone: str, name: str, text: str, wa_id: str) -> None:
+    entry: Dict[str, Any] = {"text": text, "name": name, "wa_id": wa_id}
+    entry["task"] = asyncio.create_task(_greet_later(phone, entry))
+    _pending[phone] = entry
+
+
+async def _greet_later(phone: str, entry: Dict[str, Any]) -> None:
+    await asyncio.sleep(GREET_WAIT)
+    if _pending.get(phone) is not entry:
+        return
+    _pending.pop(phone, None)
+    try:
+        await _greet(phone, entry["name"], entry["text"], entry["wa_id"])
+    except Exception as e:
+        logger.error("greet failed: %s", e)
+
+
+async def _greet(phone: str, name: str, text: str, wa_id: str) -> None:
+    """הלקוח כתב רק ברכה ולא המשיך תוך 15 שניות."""
+    c = db.convo(phone)
+    if in_package_convo(phone, c):
+        db.upsert_customer(phone, name)
+        db.add_message(phone, "in", text, wa_id)
+        if c["mode"] == "human" or db.kv_get("bot_off") == "1":
+            await respond(phone, text)          # שותק ומסמן לפקידה
+        else:
+            await say(phone, brain.GREETING, "bot:greet")
+        return
+    if c["mode"] == "human" or db.kv_get("bot_off") == "1":
+        return
+    if c["pkg_check"]:
+        db.add_message(phone, "in", text, wa_id)
+        db.update_convo(phone, question=((c["question"] or "") + "\n" + text)[-300:])
+        return
+    # עוד לא ידוע אם זה לקוח - עונים בברכה בלי לשמור את תוכן השיחה
+    res = await gate.send(phone, brain.GREETING, "greet")
+    if res["ok"]:
+        db.update_convo(phone, greeted=time.time())
 
 
 def _supplier_reply_target(phone: str) -> Optional[Dict[str, Any]]:
@@ -226,8 +341,25 @@ async def handle_incoming(phone: str, sender_name: str, text: str, wa_id: str = 
         db.event("ti-building-warehouse", f"עדכון מ{sup['name']}" + (f" על משלוח #{oid}" if oid else "") + f": {text[:80]}")
         return
 
+    p = _pending.pop(phone, None)
+    if p:                                   # הגיעה עוד הודעה אחרי ברכה - מטפלים בהכל יחד
+        p["task"].cancel()
+        text, wa_id = p["text"] + "\n" + text, wa_id or p["wa_id"]
+    if is_greeting(text) and not _talked_recently(phone):
+        _wait_for_more(phone, sender_name, text, wa_id)
+        return
+
     c = db.convo(phone)
     if not in_package_convo(phone, c):
+        if c["mode"] == "human" and not c["pkg_check"]:
+            # עונים לו מהטלפון והוא לא לקוח משלוחים: נכנס רק אם ההודעה על משלוח, והבוט שותק
+            r = await asyncio.to_thread(brain.relevance, db.history(phone), text)
+            if r["verdict"] != "package":
+                return
+            db.upsert_customer(phone, sender_name)
+            db.add_message(phone, "in", text, wa_id)
+            await respond(phone, text)
+            return
         if c["pkg_check"]:
             # כבר מחכה להחלטה של הפקידה - שומרים ומחכים, בלי לענות
             db.upsert_customer(phone, sender_name)
@@ -235,6 +367,14 @@ async def handle_incoming(phone: str, sender_name: str, text: str, wa_id: str = 
             db.update_convo(phone, question=((c["question"] or "") + "\n" + text)[-300:])
             return
         r = await asyncio.to_thread(brain.relevance, db.history(phone), text)
+        if r["verdict"] == "greeting":
+            _wait_for_more(phone, sender_name, text, wa_id)
+            return
+        if r["verdict"] == "troll":
+            # עונים בקו המקצועי רק למי שכבר דיבר עם הבוט. אחרת זה כנראה חבר שצוחק עם הבעלים
+            if c["greeted"] and time.time() - c["greeted"] < 3600 and db.kv_get("bot_off") != "1":
+                await gate.send(phone, brain.PRO_LINE, "troll")
+            return
         if r["verdict"] == "unrelated":
             # לא קשור למשלוחים: הבוט לא עונה ולא שומר את התוכן. הבעלים עונה בוואטסאפ בעצמו
             db.run("INSERT INTO sends(ts, phone, kind, result, detail) VALUES(?,?,?,?,?)",
@@ -259,6 +399,8 @@ PKG_WINDOW = 24 * 3600
 def in_package_convo(phone: str, c: Dict[str, Any]) -> bool:
     """האם האדם הזה כבר בשיחה על משלוח, ואז אין צורך לסנן."""
     now = time.time()
+    if c["mode"] == "human" and not _is_customer(phone):
+        return False   # עונים לו מהטלפון אבל הוא לא לקוח משלוחים - ממשיכים לסנן
     if c["mode"] == "human" or c["awaiting_feedback"] or c["needs_reply"] or c["unhappy"]:
         return True
     if c["pkg_ok"] and now - c["pkg_ok"] < PKG_WINDOW:
@@ -491,7 +633,8 @@ async def state(_: str = Depends(clerk_auth)):
                 {"t": m["ts"] * 1000, "role": m["role"], "type": m["type"], "to": m["driver_name"], "result": m["result"],
                  "text": m["text"] if m["type"] == "reply" else ""})
 
-    convos = db.q("SELECT * FROM convos WHERE needs_reply=1 OR mode='human' OR unhappy=1 OR pkg_check=1")
+    convos = db.q("SELECT * FROM convos WHERE needs_reply=1 OR unhappy=1 OR pkg_check=1 "
+                  "OR (mode='human' AND phone IN (SELECT phone FROM customers))")
     chat_phones = set(phones) | {c["phone"] for c in convos}
     chats = {p: [[m["who"], m["text"], m["ts"] * 1000] for m in db.history(p, 40)] for p in chat_phones}
     names = {p: customer_name(p) for p in chat_phones}
@@ -520,7 +663,7 @@ async def state(_: str = Depends(clerk_auth)):
             "mode": c["mode"], "needs_reply": bool(c["needs_reply"]), "since": (c["waiting_since"] or 0) * 1000,
             "question": c["question"] or "", "unhappy": bool(c["unhappy"]), "note": c["unhappy_note"] or "",
             "pkg_check": bool(c["pkg_check"]), "pkg_reason": c["pkg_reason"] or "",
-            "pkg_since": (c["pkg_since"] or 0) * 1000,
+            "pkg_since": (c["pkg_since"] or 0) * 1000, "by_phone": bool(c["by_phone"]),
         } for c in convos],
         "chats": chats, "names": names,
         "drivers": db.q("SELECT * FROM drivers ORDER BY id"),
@@ -745,7 +888,7 @@ async def convo_take(phone: str, _: str = Depends(clerk_auth)):
 @app.post("/api/convos/{phone}/release")
 async def convo_release(phone: str, _: str = Depends(clerk_auth)):
     p = normalize_phone(phone)
-    db.update_convo(p, mode="bot", needs_reply=0, waiting_since=None, question=None)
+    db.update_convo(p, mode="bot", needs_reply=0, waiting_since=None, question=None, by_phone=None)
     db.event("ti-message-check", f"השיחה עם {customer_name(p)} חזרה לבוט")
     return {"ok": True}
 
