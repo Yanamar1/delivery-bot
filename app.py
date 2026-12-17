@@ -22,6 +22,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import backup
 import brain
 import db
 import gate
@@ -57,13 +58,15 @@ async def _monitor_loop() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     UPLOADS.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(backup.restore)
     db.init()
     if not settings.ALLOWED_NUMBERS:
         logger.warning("ALLOWED_NUMBERS is empty - the bot will not answer or send to anyone")
-    tasks = [asyncio.create_task(_monitor_loop()), asyncio.create_task(manager.summary_loop())]
+    tasks = [asyncio.create_task(_monitor_loop()), asyncio.create_task(manager.summary_loop()), asyncio.create_task(backup.loop())]
     yield
     for t in tasks:
         t.cancel()
+    await backup.save_now()  # שמירה אחרונה לפני כיבוי
 
 
 app = FastAPI(lifespan=lifespan)
@@ -897,7 +900,8 @@ app.include_router(manager.router)
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "dry_run": settings.DRY_RUN, "allowed_count": len(settings.ALLOWED_NUMBERS)}
+    return {"ok": True, "dry_run": settings.DRY_RUN, "allowed_count": len(settings.ALLOWED_NUMBERS),
+            "backup": backup.state["status"], "backup_last": backup.state["last_push"]}
 
 
 if __name__ == "__main__":
